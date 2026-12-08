@@ -10,6 +10,9 @@ build/
 # Prisma
 apps/api/generated/
 
+# Local-only planning doc
+docs/plan.md
+
 # IDE
 .vscode/*
 !.vscode/extensions.json
