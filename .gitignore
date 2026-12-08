@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+
+# Prisma
+apps/api/generated/
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
