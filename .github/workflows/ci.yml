@@ -26,6 +26,7 @@ jobs:
           node-version-file: ".nvmrc"
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rootine/api run generate
       - run: pnpm typecheck
 
   test:
@@ -38,5 +39,6 @@ jobs:
           node-version-file: ".nvmrc"
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rootine/api run generate
       - run: pnpm test
       - run: pnpm --filter @rootine/api run test:e2e
