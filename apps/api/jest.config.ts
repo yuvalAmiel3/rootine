@@ -25,6 +25,9 @@ const config: Config = {
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',
+  // No business logic yet, so there are no unit tests - only the
+  // health e2e test (test:e2e), which this config doesn't run.
+  passWithNoTests: true,
 };
 
 export default config;
