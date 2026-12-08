@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+allowBuilds:
+  "@parcel/watcher": true
 minimumReleaseAgeExclude:
   - "@typescript-eslint/eslint-plugin@8.75.0"
   - "@typescript-eslint/parser@8.75.0"
