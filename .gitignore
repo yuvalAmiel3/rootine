@@ -5,6 +5,7 @@ build/
 .env.local
 *.log
 .DS_Store
+*.tsbuildinfo
 
 # Prisma
 apps/api/generated/
