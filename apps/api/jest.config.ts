@@ -25,8 +25,10 @@ const config: Config = {
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',
-  // No business logic yet, so there are no unit tests - only the
-  // health e2e test (test:e2e), which this config doesn't run.
+  // This config runs the unit tests (src/**/*.spec.ts). The e2e tests
+  // (test/*.e2e-spec.ts, they need Docker) run via test:e2e with
+  // test/jest-e2e.json instead. passWithNoTests keeps the run green when
+  // a filter matches nothing.
   passWithNoTests: true,
 };
 

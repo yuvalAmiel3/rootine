@@ -21,6 +21,19 @@ Full plan: docs/plan.md (local only, not in git).
 - Before finishing: run lint, typecheck and tests, and report the results.
 - After finishing: ask me 3 questions about the code you wrote.
 
+## Verify like CI
+Local checks must match .github/workflows/ci.yml, or CI fails on things they missed.
+- Run the CI steps in CI's order, one at a time, and check each real exit code. Don't judge by piped or grepped output (`| tail`, `| grep` hide failures):
+  1. `pnpm install --frozen-lockfile`
+  2. `pnpm --filter @rootine/api run generate`
+  3. `pnpm --filter @rootine/shared run build`
+  4. `pnpm lint`, `pnpm typecheck`, `pnpm test`
+  5. `pnpm --filter @rootine/api run build`
+  6. e2e (`test:e2e`) runs in CI; locally it needs Docker.
+- After ANY dependency change (add, remove, upgrade), run `pnpm install --frozen-lockfile` and check that it exits 0 before committing.
+- Never ignore "Ignored build scripts: <pkg>". It is a warning after `pnpm add` but an error (ERR_PNPM_IGNORED_BUILDS) in CI. Add the package to `allowBuilds` in pnpm-workspace.yaml (alphabetical order) in the same change, or ask me.
+- "The library loads" is not proof that the install works. Verify the install command itself.
+
 ## Tech notes
 - Prisma 7 with @prisma/adapter-pg.
 - Multi-step DB writes use prisma.$transaction.
