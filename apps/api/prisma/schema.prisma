@@ -13,7 +13,7 @@ model User {
   // Null for accounts that sign in only via Google (added later).
   passwordHash String?   @map("password_hash")
   displayName  String?   @map("display_name")
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
   sessions     Session[]
 
