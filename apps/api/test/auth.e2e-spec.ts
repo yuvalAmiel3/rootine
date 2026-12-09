@@ -1,5 +1,6 @@
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
+import { upsertDemoUser } from '../src/auth/demo';
 import { SESSION_CLEANUP_JOB } from '../src/auth/session-cleanup.service';
 import { SessionService } from '../src/auth/session.service';
 import { hashSessionToken } from '../src/auth/session.util';
@@ -22,7 +23,7 @@ describe('Auth (e2e)', () => {
 
   beforeAll(async () => {
     // High limit so these tests never hit the login rate limit (see auth-throttle.e2e-spec.ts).
-    testApp = await createTestApp({ LOGIN_THROTTLE_LIMIT: '1000' });
+    testApp = await createTestApp({ LOGIN_THROTTLE_LIMIT: '1000', DEMO_LOGIN_ENABLED: 'false' });
   });
 
   afterAll(async () => {
@@ -318,6 +319,17 @@ describe('Auth (e2e)', () => {
 
       // Still clears the cookie in the browser.
       expect((again.headers['set-cookie'] as unknown as string[])[0]).toMatch(/^rootine_sid=;/);
+    });
+  });
+
+  describe('POST /api/auth/demo when DEMO_LOGIN_ENABLED is false', () => {
+    it('returns 404 and creates no session, even though the demo user exists', async () => {
+      await upsertDemoUser(testApp.prisma);
+
+      const res = await http().post('/api/auth/demo').expect(404);
+
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(await testApp.prisma.session.count()).toBe(0);
     });
   });
 

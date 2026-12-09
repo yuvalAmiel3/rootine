@@ -50,6 +50,19 @@ export class AuthController {
     return { user };
   }
 
+  // Public one-click demo login (404 unless DEMO_LOGIN_ENABLED=true). Same rate limit as login.
+  @Post('demo')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  async demo(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: User }> {
+    const { user, token, expiresAt } = await this.auth.demoLogin(readSessionToken(req));
+    res.cookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
+    return { user };
+  }
+
   // Needs no valid session: whoever holds a stale cookie can still end it and clear the cookie.
   @Post('logout')
   @HttpCode(204)
