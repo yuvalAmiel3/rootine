@@ -1,4 +1,7 @@
+import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
+import { SESSION_CLEANUP_JOB } from '../src/auth/session-cleanup.service';
+import { SessionService } from '../src/auth/session.service';
 import { hashSessionToken } from '../src/auth/session.util';
 import { TEST_ORIGIN, createTestApp, type TestApp } from './helpers/test-app';
 
@@ -315,6 +318,37 @@ describe('Auth (e2e)', () => {
 
       // Still clears the cookie in the browser.
       expect((again.headers['set-cookie'] as unknown as string[])[0]).toMatch(/^rootine_sid=;/);
+    });
+  });
+
+  describe('session cleanup', () => {
+    it('deletes sessions past the absolute lifetime or the idle timeout and keeps the live ones', async () => {
+      const user = await testApp.prisma.user.create({ data: { email: 'ann@example.com' } });
+      const now = Date.now();
+      const createSession = (name: string, lastSeenAgo: number, expiresIn: number) =>
+        testApp.prisma.session.create({
+          data: {
+            tokenHash: name,
+            userId: user.id,
+            lastSeenAt: new Date(now - lastSeenAgo),
+            expiresAt: new Date(now + expiresIn),
+          },
+        });
+      await createSession('live', 1 * DAY_MS, 20 * DAY_MS);
+      await createSession('live-but-nearly-idle', 6 * DAY_MS, 20 * DAY_MS);
+      await createSession('past-absolute-lifetime', 1 * DAY_MS, -1000);
+      await createSession('past-idle-timeout', 8 * DAY_MS, 20 * DAY_MS);
+
+      const deleted = await testApp.app.get(SessionService).deleteExpired();
+
+      expect(deleted).toBe(2);
+      const remaining = await testApp.prisma.session.findMany({ select: { tokenHash: true } });
+      expect(remaining.map((s) => s.tokenHash).sort()).toEqual(['live', 'live-but-nearly-idle']);
+    });
+
+    it('is registered as a scheduled job', () => {
+      const registry = testApp.app.get(SchedulerRegistry);
+      expect(() => registry.getCronJob(SESSION_CLEANUP_JOB)).not.toThrow();
     });
   });
 

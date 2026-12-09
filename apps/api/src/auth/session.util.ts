@@ -30,6 +30,11 @@ export function isSessionExpired(
   return pastAbsolute || pastIdle;
 }
 
+/** Sessions last seen at or before this moment are past the idle timeout (same rule as isSessionExpired). */
+export function idleCutoff(now: Date, idleDays: number): Date {
+  return new Date(now.getTime() - idleDays * DAY_MS);
+}
+
 export function shouldTouchSession(lastSeenAt: Date, now: Date): boolean {
   return now.getTime() - lastSeenAt.getTime() >= SESSION_TOUCH_INTERVAL_MS;
 }

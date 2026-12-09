@@ -3,6 +3,7 @@ import {
   absoluteExpiry,
   generateSessionToken,
   hashSessionToken,
+  idleCutoff,
   isSessionExpired,
   shouldTouchSession,
 } from './session.util';
@@ -59,6 +60,19 @@ describe('isSessionExpired', () => {
 describe('absoluteExpiry', () => {
   it('adds the configured number of days', () => {
     expect(absoluteExpiry(now, 30).getTime() - now.getTime()).toBe(30 * DAY);
+  });
+});
+
+describe('idleCutoff', () => {
+  it('is the idle timeout before now', () => {
+    expect(now.getTime() - idleCutoff(now, 7).getTime()).toBe(7 * DAY);
+  });
+
+  it('agrees with isSessionExpired: a session last seen exactly at the cutoff is expired, 1 ms later is not', () => {
+    const cutoff = idleCutoff(now, 7);
+    const farFuture = ahead(365 * DAY);
+    expect(isSessionExpired({ expiresAt: farFuture, lastSeenAt: cutoff }, now, 7)).toBe(true);
+    expect(isSessionExpired({ expiresAt: farFuture, lastSeenAt: new Date(cutoff.getTime() + 1) }, now, 7)).toBe(false);
   });
 });
 

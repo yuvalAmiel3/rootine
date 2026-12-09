@@ -6,6 +6,7 @@ import {
   absoluteExpiry,
   generateSessionToken,
   hashSessionToken,
+  idleCutoff,
   isSessionExpired,
   shouldTouchSession,
 } from './session.util';
@@ -62,5 +63,18 @@ export class SessionService {
 
   async deleteByToken(token: string, db: SessionDb = this.prisma): Promise<void> {
     await db.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
+  }
+
+  /** Deletes every session past the absolute lifetime or the idle timeout. Returns how many. */
+  async deleteExpired(now = new Date()): Promise<number> {
+    const { count } = await this.prisma.session.deleteMany({
+      where: {
+        OR: [
+          { expiresAt: { lte: now } },
+          { lastSeenAt: { lte: idleCutoff(now, this.env.SESSION_IDLE_DAYS) } },
+        ],
+      },
+    });
+    return count;
   }
 }
