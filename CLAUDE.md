@@ -16,6 +16,7 @@ Full plan: docs/plan.md (local only, not in git).
 - Don't touch files unrelated to the current task.
 - Every new endpoint gets an integration test. I decide what is tested; you write it.
 - One commit per logical step, conventional messages (feat:, fix:, test:, chore:, docs:, ci:).
+- Never commit to main. Always work on a feature branch and open a PR.
 - Never commit secrets. Keep .env out of git; update .env.example instead.
 - Before finishing: run lint, typecheck and tests, and report the results.
 - After finishing: ask me 3 questions about the code you wrote.
