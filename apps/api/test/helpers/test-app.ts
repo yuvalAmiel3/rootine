@@ -3,13 +3,27 @@ import * as path from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.config';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
+/** The one origin the app accepts for state-changing requests in tests (APP_ORIGIN). */
+export const TEST_ORIGIN = 'http://localhost:5173';
+
+export interface TestHttp {
+  get(url: string): request.Test;
+  post(url: string): request.Test;
+  put(url: string): request.Test;
+  patch(url: string): request.Test;
+  delete(url: string): request.Test;
+}
+
 export interface TestApp {
   app: NestExpressApplication;
   prisma: PrismaService;
+  /** supertest requests that send the allowed Origin header, like our frontend does. */
+  http(): TestHttp;
   /** Empties all tables so each test starts from a clean database. */
   resetDb(): Promise<void>;
   close(): Promise<void>;
@@ -23,7 +37,8 @@ export interface TestApp {
 export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
   const container = await new PostgreSqlContainer('postgres:18-alpine').start();
 
-  const overrides = { DATABASE_URL: container.getConnectionUri(), ...env };
+  // APP_ORIGIN is pinned so tests don't depend on a developer's local environment.
+  const overrides = { DATABASE_URL: container.getConnectionUri(), APP_ORIGIN: TEST_ORIGIN, ...env };
   const previous: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(overrides)) {
     previous[key] = process.env[key];
@@ -46,6 +61,17 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   return {
     app,
     prisma,
+    http() {
+      const agent = request(app.getHttpServer());
+      const withOrigin = (test: request.Test) => test.set('Origin', TEST_ORIGIN);
+      return {
+        get: (url) => withOrigin(agent.get(url)),
+        post: (url) => withOrigin(agent.post(url)),
+        put: (url) => withOrigin(agent.put(url)),
+        patch: (url) => withOrigin(agent.patch(url)),
+        delete: (url) => withOrigin(agent.delete(url)),
+      };
+    },
     async resetDb() {
       await prisma.session.deleteMany();
       await prisma.user.deleteMany();

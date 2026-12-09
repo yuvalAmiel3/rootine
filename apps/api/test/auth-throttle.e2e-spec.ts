@@ -1,10 +1,9 @@
-import request from 'supertest';
 import { createTestApp, type TestApp } from './helpers/test-app';
 
 // Own app (and database) with a small, explicit limit, so the other auth tests aren't affected.
 describe('Login rate limit (e2e)', () => {
   let testApp: TestApp;
-  const http = () => request(testApp.app.getHttpServer());
+  const http = () => testApp.http();
 
   beforeAll(async () => {
     testApp = await createTestApp({ LOGIN_THROTTLE_LIMIT: '5' });

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { hashSessionToken } from '../src/auth/session.util';
-import { createTestApp, type TestApp } from './helpers/test-app';
+import { TEST_ORIGIN, createTestApp, type TestApp } from './helpers/test-app';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -14,7 +14,8 @@ function tokenFrom(res: request.Response): string {
 
 describe('Auth (e2e)', () => {
   let testApp: TestApp;
-  const http = () => request(testApp.app.getHttpServer());
+  const http = () => testApp.http(); // sends the allowed Origin, like our frontend
+  const withoutOrigin = () => request(testApp.app.getHttpServer());
 
   beforeAll(async () => {
     // High limit so these tests never hit the login rate limit (see auth-throttle.e2e-spec.ts).
@@ -314,6 +315,64 @@ describe('Auth (e2e)', () => {
 
       // Still clears the cookie in the browser.
       expect((again.headers['set-cookie'] as unknown as string[])[0]).toMatch(/^rootine_sid=;/);
+    });
+  });
+
+  describe('Origin check on state-changing requests (CSRF)', () => {
+    const credentials = { email: 'ann@example.com', password: 'correct horse battery' };
+    const statefulRoutes = ['/api/auth/register', '/api/auth/login', '/api/auth/logout'];
+    const badOrigins: Array<[string, string]> = [
+      ['another site', 'https://evil.example'],
+      ['the right host on another port', 'http://localhost:5174'],
+      ['the opaque "null" origin of sandboxed pages', 'null'],
+    ];
+
+    it.each(badOrigins)('rejects POSTs from %s with 403 and does nothing', async (_label, origin) => {
+      for (const route of statefulRoutes) {
+        const res = await withoutOrigin().post(route).set('Origin', origin).send(credentials).expect(403);
+        expect(res.headers['set-cookie']).toBeUndefined();
+      }
+      expect(await testApp.prisma.user.count()).toBe(0);
+    });
+
+    it('rejects POSTs with no Origin header at all', async () => {
+      for (const route of statefulRoutes) {
+        await withoutOrigin().post(route).send(credentials).expect(403);
+      }
+      expect(await testApp.prisma.user.count()).toBe(0);
+    });
+
+    it('accepts a POST whose Origin is exactly the allowed one', async () => {
+      await withoutOrigin()
+        .post('/api/auth/register')
+        .set('Origin', TEST_ORIGIN)
+        .send(credentials)
+        .expect(201);
+    });
+
+    it('does not let another site log the user out, even though the browser would send their cookie', async () => {
+      const registered = await http().post('/api/auth/register').send(credentials).expect(201);
+      const token = tokenFrom(registered);
+
+      await withoutOrigin()
+        .post('/api/auth/logout')
+        .set('Origin', 'https://evil.example')
+        .set('Cookie', `rootine_sid=${token}`)
+        .expect(403);
+
+      expect(
+        await testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) } }),
+      ).not.toBeNull();
+    });
+
+    it('does not check safe methods (GET)', async () => {
+      const registered = await http().post('/api/auth/register').send(credentials).expect(201);
+
+      await withoutOrigin()
+        .get('/api/auth/me')
+        .set('Origin', 'https://evil.example')
+        .set('Cookie', `rootine_sid=${tokenFrom(registered)}`)
+        .expect(200);
     });
   });
 });
