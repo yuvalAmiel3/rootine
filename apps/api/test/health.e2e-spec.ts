@@ -16,4 +16,8 @@ describe('Health (e2e)', () => {
     const response = await request(testApp.app.getHttpServer()).get('/health').expect(200);
     expect(response.body.info.database.status).toBe('up');
   });
+
+  it('keeps /health outside the /api prefix', async () => {
+    await request(testApp.app.getHttpServer()).get('/api/health').expect(404);
+  });
 });
