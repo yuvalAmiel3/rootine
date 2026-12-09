@@ -30,6 +30,20 @@ jobs:
       - run: pnpm --filter @rootine/shared run build
       - run: pnpm typecheck
 
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rootine/api run generate
+      - run: pnpm --filter @rootine/shared run build
+      - run: pnpm --filter @rootine/api run build
+
   test:
     runs-on: ubuntu-latest
     steps:
