@@ -27,6 +27,7 @@ jobs:
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rootine/api run generate
+      - run: pnpm --filter @rootine/shared run build
       - run: pnpm typecheck
 
   test:
@@ -40,5 +41,6 @@ jobs:
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rootine/api run generate
+      - run: pnpm --filter @rootine/shared run build
       - run: pnpm test
       - run: pnpm --filter @rootine/api run test:e2e
