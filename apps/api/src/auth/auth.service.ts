@@ -63,4 +63,9 @@ export class AuthService {
     });
     return { user: toUserDto(found), ...session };
   }
+
+  /** Ends the session. Does nothing (no error) if there is none, so logout can be repeated. */
+  async logout(token?: string): Promise<void> {
+    if (token) await this.sessions.deleteByToken(token);
+  }
 }

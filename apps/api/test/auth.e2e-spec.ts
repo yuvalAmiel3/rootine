@@ -265,4 +265,55 @@ describe('Auth (e2e)', () => {
       expect(await sessionRow()).not.toBeNull();
     });
   });
+
+  describe('POST /api/auth/logout', () => {
+    const credentials = { email: 'ann@example.com', password: 'correct horse battery' };
+    const cookieHeader = (token: string) => `rootine_sid=${token}`;
+    const sessionExists = async (token: string) =>
+      (await testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) } })) !== null;
+
+    it('ends the session: the row is deleted, the cookie is cleared and the old cookie no longer works', async () => {
+      const registered = await http().post('/api/auth/register').send(credentials).expect(201);
+      const token = tokenFrom(registered);
+      await http().get('/api/auth/me').set('Cookie', cookieHeader(token)).expect(200);
+
+      const res = await http().post('/api/auth/logout').set('Cookie', cookieHeader(token)).expect(204);
+
+      // Cleared with the same attributes it was set with, and already expired.
+      const cleared = (res.headers['set-cookie'] as unknown as string[])[0].split('; ');
+      expect(cleared[0]).toBe('rootine_sid=');
+      expect(cleared).toEqual(
+        expect.arrayContaining(['Path=/', 'HttpOnly', 'Secure', 'SameSite=Lax']),
+      );
+      expect(cleared.find((a) => a.startsWith('Expires='))).toContain('1970');
+
+      expect(await sessionExists(token)).toBe(false);
+      // Replaying the old cookie value (e.g. a stolen copy) is rejected.
+      await http().get('/api/auth/me').set('Cookie', cookieHeader(token)).expect(401);
+    });
+
+    it('only ends the session it was called with, not the same user\'s other sessions', async () => {
+      const registered = await http().post('/api/auth/register').send(credentials).expect(201);
+      const loggedIn = await http().post('/api/auth/login').send(credentials).expect(200);
+      const [phone, laptop] = [tokenFrom(registered), tokenFrom(loggedIn)];
+
+      await http().post('/api/auth/logout').set('Cookie', cookieHeader(phone)).expect(204);
+
+      expect(await sessionExists(phone)).toBe(false);
+      await http().get('/api/auth/me').set('Cookie', cookieHeader(laptop)).expect(200);
+    });
+
+    it('can be repeated and works without a valid session (no cookie, unknown or already-ended cookie)', async () => {
+      const registered = await http().post('/api/auth/register').send(credentials).expect(201);
+      const token = tokenFrom(registered);
+
+      await http().post('/api/auth/logout').expect(204);
+      await http().post('/api/auth/logout').set('Cookie', cookieHeader('A'.repeat(43))).expect(204);
+      await http().post('/api/auth/logout').set('Cookie', cookieHeader(token)).expect(204);
+      const again = await http().post('/api/auth/logout').set('Cookie', cookieHeader(token)).expect(204);
+
+      // Still clears the cookie in the browser.
+      expect((again.headers['set-cookie'] as unknown as string[])[0]).toMatch(/^rootine_sid=;/);
+    });
+  });
 });

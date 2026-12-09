@@ -9,7 +9,12 @@ import {
 } from '@rootine/shared';
 import type { Request, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { SESSION_COOKIE, sessionCookieOptions } from './auth.cookie';
+import {
+  SESSION_COOKIE,
+  clearSessionCookieOptions,
+  readSessionToken,
+  sessionCookieOptions,
+} from './auth.cookie';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -40,13 +45,17 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: User }> {
-    const previous: unknown = req.cookies?.[SESSION_COOKIE];
-    const { user, token, expiresAt } = await this.auth.login(
-      body,
-      typeof previous === 'string' ? previous : undefined,
-    );
+    const { user, token, expiresAt } = await this.auth.login(body, readSessionToken(req));
     res.cookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
     return { user };
+  }
+
+  // Needs no valid session: whoever holds a stale cookie can still end it and clear the cookie.
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.auth.logout(readSessionToken(req));
+    res.clearCookie(SESSION_COOKIE, clearSessionCookieOptions);
   }
 
   @Get('me')
