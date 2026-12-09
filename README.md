@@ -22,6 +22,14 @@ pnpm --filter @rootine/api run start:dev  # API
 pnpm --filter @rootine/web run dev        # Web
 ```
 
+Optional, for the one-click demo login (see [Authentication](#authentication)): apply the migrations, build, seed the demo user and set `DEMO_LOGIN_ENABLED=true` in `apps/api/.env`.
+
+```sh
+pnpm --filter @rootine/api exec prisma migrate deploy
+pnpm --filter @rootine/api run build
+pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
+```
+
 ## Checks
 
 ```sh
@@ -29,3 +37,55 @@ pnpm lint
 pnpm typecheck
 pnpm --filter @rootine/api run test:e2e   # needs Docker
 ```
+
+## Authentication
+
+Email + password with **server-side sessions stored in Postgres**. Out of scope for now: password reset, email verification, Google sign-in (`users.password_hash` is nullable for it).
+
+### Endpoints
+
+| Endpoint                  | What it does                                                              |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `POST /api/auth/register` | Creates the user and logs them in. `409` if the email is taken.           |
+| `POST /api/auth/login`    | Logs in. Rate limited per IP. Generic `401` for any failure.              |
+| `POST /api/auth/logout`   | Ends the session and clears the cookie. `204`, repeatable.                |
+| `GET /api/auth/me`        | The current user. `401` without a valid session.                          |
+| `POST /api/auth/demo`     | One-click login as the demo user. `404` unless `DEMO_LOGIN_ENABLED=true`. |
+
+`/health` stays outside the `/api` prefix.
+
+### How it works
+
+- **Session id:** 32 random bytes in the `rootine_sid` cookie (`httpOnly`, `Secure`, `SameSite=Lax`). The database stores only its SHA-256, so a database leak doesn't leak usable sessions.
+- **New id on every login** (against session fixation); the session the request came with ends in the same transaction.
+- **Lifetime:** 7 days idle timeout (slides with use) and 30 days absolute maximum. Expired sessions are rejected, deleted when used, and swept hourly (`@nestjs/schedule`).
+- **Passwords:** argon2id. Unknown email, wrong password and passwordless accounts fail identically, in about the same time.
+- **CSRF:** `SameSite=Lax` plus an `Origin` check. POST, PUT, PATCH and DELETE must carry an `Origin` header equal to `APP_ORIGIN`, otherwise `403`. Scripts and `curl` must send it themselves.
+- **Rate limit:** login and demo login, `LOGIN_THROTTLE_LIMIT` attempts per minute per IP (in memory, per process).
+- **Guards:** `AuthGuard` is hand-written (no Passport). Use `@UseGuards(AuthGuard)` and `@CurrentUser()`; a module that does so must import `AuthModule`.
+
+### Environment variables (`apps/api/.env`, all optional)
+
+| Variable                | Default                 | Meaning                                                                                                                                                                    |
+| ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_ORIGIN`            | `http://localhost:5173` | The one browser origin allowed to send state-changing requests.                                                                                                            |
+| `SESSION_IDLE_DAYS`     | `7`                     | Idle timeout.                                                                                                                                                              |
+| `SESSION_ABSOLUTE_DAYS` | `30`                    | Absolute lifetime.                                                                                                                                                         |
+| `TRUST_PROXY_HOPS`      | `1`                     | Reverse proxies in front of the API (nginx = 1). Must match reality: too high lets clients fake their IP and dodge the rate limit. Use `0` if the API is exposed directly. |
+| `LOGIN_THROTTLE_LIMIT`  | `5`                     | Login attempts per minute per IP.                                                                                                                                          |
+| `DEMO_LOGIN_ENABLED`    | `false`                 | Enables `POST /api/auth/demo`.                                                                                                                                             |
+
+### Local development
+
+The Vite dev server proxies `/api` to the API on port 3000, so the browser only talks to `http://localhost:5173` and the cookie is first-party. The Vite port is fixed (`strictPort`) because it must equal `APP_ORIGIN`; if you change one, change the other, and the proxy target in `apps/web/vite.config.ts` if you change the API's `PORT`. Chrome and Firefox accept `Secure` cookies on `http://localhost`; Safari does not.
+
+### Demo user and production
+
+The demo user (`demo@rootine.app`) has no password, so it can only be entered through `POST /api/auth/demo`. Registration reserves that email, and demo login refuses (`503`) if the demo user is missing or has a password. Everyone who clicks "demo" shares this one account.
+
+For production:
+
+1. Serve the site over **HTTPS**, with the frontend and `/api` on the **same origin** (the proxy forwards `/api` to the API and sets `X-Forwarded-For`). Browsers drop `Secure` cookies on plain HTTP.
+2. Set `APP_ORIGIN` to the real public origin, e.g. `https://rootine.example` (no path). If it is left at the dev default, every login, register and logout from the live site fails with `403`.
+3. Set `TRUST_PROXY_HOPS` to the number of proxies in front of the API.
+4. Run `prisma migrate deploy`, then the seed (`run seed`, safe on every deploy), and set `DEMO_LOGIN_ENABLED=true` for the live demo.
