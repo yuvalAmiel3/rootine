@@ -4,12 +4,21 @@ import { createTestApp, type TestApp } from './helpers/test-app';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The raw session id from the response's Set-Cookie header. */
+function tokenFrom(res: request.Response): string {
+  const cookies = res.headers['set-cookie'] as unknown as string[] | undefined;
+  const match = cookies?.[0]?.match(/^rootine_sid=([A-Za-z0-9_-]{43});/);
+  if (!match) throw new Error(`No session cookie in response: ${JSON.stringify(cookies)}`);
+  return match[1];
+}
+
 describe('Auth (e2e)', () => {
   let testApp: TestApp;
   const http = () => request(testApp.app.getHttpServer());
 
   beforeAll(async () => {
-    testApp = await createTestApp();
+    // High limit so these tests never hit the login rate limit (see auth-throttle.e2e-spec.ts).
+    testApp = await createTestApp({ LOGIN_THROTTLE_LIMIT: '1000' });
   });
 
   afterAll(async () => {
@@ -62,6 +71,18 @@ describe('Auth (e2e)', () => {
       const lifetime = session.expiresAt.getTime() - session.createdAt.getTime();
       expect(lifetime).toBe(30 * DAY_MS);
     });
+
+    it('returns 400 for a bad payload and creates nothing', async () => {
+      const res = await http()
+        .post('/api/auth/register')
+        .send({ email: 'not-an-email', password: 'short' })
+        .expect(400);
+
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(res.body.errors.map((e: { path: string }) => e.path).sort()).toEqual(['email', 'password']);
+      expect(await testApp.prisma.user.count()).toBe(0);
+      expect(await testApp.prisma.session.count()).toBe(0);
+    });
   });
 
   describe('duplicate email', () => {
@@ -78,6 +99,90 @@ describe('Auth (e2e)', () => {
 
       expect(await testApp.prisma.user.count()).toBe(1);
       expect(await testApp.prisma.session.count()).toBe(1);
+    });
+  });
+
+  describe('POST /api/auth/login', () => {
+    const credentials = { email: 'ann@example.com', password: 'correct horse battery' };
+
+    beforeEach(async () => {
+      // One user plus the session that register created for them.
+      await http().post('/api/auth/register').send({ ...credentials, displayName: 'Ann' }).expect(201);
+    });
+
+    it('logs in with correct credentials (any email casing) and issues a new session', async () => {
+      const res = await http()
+        .post('/api/auth/login')
+        .send({ email: 'ANN@Example.com', password: credentials.password })
+        .expect(200);
+
+      expect(res.body.user).toMatchObject({ email: 'ann@example.com', displayName: 'Ann' });
+      expect(JSON.stringify(res.body)).not.toMatch(/password|hash/i);
+
+      const cookies = res.headers['set-cookie'] as unknown as string[];
+      expect(cookies[0].split('; ')).toEqual(
+        expect.arrayContaining(['Path=/', 'HttpOnly', 'Secure', 'SameSite=Lax']),
+      );
+      const token = tokenFrom(res);
+      expect(
+        await testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) } }),
+      ).not.toBeNull();
+      // No cookie was sent, so the session from register is untouched: 2 sessions now.
+      expect(await testApp.prisma.session.count()).toBe(2);
+    });
+
+    it('creates a new session id on every login and ends the one the request came with', async () => {
+      const first = await http().post('/api/auth/login').send(credentials).expect(200);
+      const oldToken = tokenFrom(first);
+
+      const second = await http()
+        .post('/api/auth/login')
+        .set('Cookie', `rootine_sid=${oldToken}`)
+        .send(credentials)
+        .expect(200);
+      const newToken = tokenFrom(second);
+
+      expect(newToken).not.toBe(oldToken);
+      expect(
+        await testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(oldToken) } }),
+      ).toBeNull();
+      expect(
+        await testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(newToken) } }),
+      ).not.toBeNull();
+    });
+
+    it('rejects a wrong password with a generic 401 and creates no session', async () => {
+      const res = await http()
+        .post('/api/auth/login')
+        .send({ ...credentials, password: 'wrong horse battery' })
+        .expect(401);
+
+      expect(res.body.message).toBe('Invalid email or password');
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(await testApp.prisma.session.count()).toBe(1); // only register's
+    });
+
+    it('fails the same way for an unknown email and for an account without a password', async () => {
+      await testApp.prisma.user.create({ data: { email: 'google@example.com' } });
+
+      const unknown = await http()
+        .post('/api/auth/login')
+        .send({ email: 'nobody@example.com', password: 'whatever it is' })
+        .expect(401);
+      const passwordless = await http()
+        .post('/api/auth/login')
+        .send({ email: 'google@example.com', password: 'whatever it is' })
+        .expect(401);
+
+      expect(unknown.body).toEqual({ statusCode: 401, message: 'Invalid email or password', error: 'Unauthorized' });
+      expect(passwordless.body).toEqual(unknown.body);
+    });
+
+    it('returns 400 for a bad payload', async () => {
+      const res = await http().post('/api/auth/login').send({ email: 'ann@example.com' }).expect(400);
+
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(res.body.errors.map((e: { path: string }) => e.path)).toEqual(['password']);
     });
   });
 });

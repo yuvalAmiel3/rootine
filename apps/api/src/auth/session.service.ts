@@ -60,7 +60,7 @@ export class SessionService {
     return { sessionId: session.id, user: session.user };
   }
 
-  async deleteByToken(token: string): Promise<void> {
-    await this.prisma.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
+  async deleteByToken(token: string, db: SessionDb = this.prisma): Promise<void> {
+    await db.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
   }
 }

@@ -1,5 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import type { RegisterInput, User } from '@rootine/shared';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { LoginInput, RegisterInput, User } from '@rootine/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from './password.service';
 import { SessionService } from './session.service';
@@ -37,5 +37,30 @@ export class AuthService {
       if (isUniqueViolation(error)) throw new ConflictException('Email is already registered');
       throw error;
     }
+  }
+
+  /**
+   * Always issues a NEW session id (prevents session fixation). If the request already carried
+   * a session cookie, that old session is ended in the same transaction.
+   */
+  async login(
+    input: LoginInput,
+    previousToken?: string,
+  ): Promise<{ user: User; token: string; expiresAt: Date }> {
+    const found = await this.prisma.user.findUnique({
+      where: { email: input.email },
+      select: { ...userSelect, passwordHash: true },
+    });
+
+    // Unknown email, wrong password and passwordless accounts all fail identically, and
+    // verify() takes the same time for each, so neither the message nor the timing leaks which.
+    const valid = await this.passwords.verify(found?.passwordHash, input.password);
+    if (!found || !valid) throw new UnauthorizedException('Invalid email or password');
+
+    const session = await this.prisma.$transaction(async (tx) => {
+      if (previousToken) await this.sessions.deleteByToken(previousToken, tx);
+      return this.sessions.create(found.id, tx);
+    });
+    return { user: toUserDto(found), ...session };
   }
 }
