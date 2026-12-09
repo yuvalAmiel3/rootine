@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   loginSchema,
@@ -10,7 +10,11 @@ import {
 import type { Request, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SESSION_COOKIE, sessionCookieOptions } from './auth.cookie';
+import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { CurrentUser } from './current-user.decorator';
+import type { AuthenticatedSession } from './session.service';
+import { toUserDto } from './user.mapper';
 
 @Controller('auth')
 export class AuthController {
@@ -43,5 +47,11 @@ export class AuthController {
     );
     res.cookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
     return { user };
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  me(@CurrentUser() user: AuthenticatedSession['user']): { user: User } {
+    return { user: toUserDto(user) };
   }
 }

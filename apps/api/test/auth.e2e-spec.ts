@@ -185,4 +185,84 @@ describe('Auth (e2e)', () => {
       expect(res.body.errors.map((e: { path: string }) => e.path)).toEqual(['password']);
     });
   });
+
+  describe('GET /api/auth/me', () => {
+    const IDLE_MS = 7 * DAY_MS; // default SESSION_IDLE_DAYS
+    let token: string;
+
+    const me = (cookie?: string) => {
+      const req = http().get('/api/auth/me');
+      return cookie === undefined ? req : req.set('Cookie', `rootine_sid=${cookie}`);
+    };
+    const sessionRow = () =>
+      testApp.prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) } });
+
+    beforeEach(async () => {
+      const res = await http()
+        .post('/api/auth/register')
+        .send({ email: 'ann@example.com', password: 'correct horse battery', displayName: 'Ann' })
+        .expect(201);
+      token = tokenFrom(res);
+    });
+
+    it('returns the current user for a valid session cookie', async () => {
+      const res = await me(token).expect(200);
+
+      expect(res.body.user).toEqual({
+        id: expect.any(String),
+        email: 'ann@example.com',
+        displayName: 'Ann',
+        createdAt: expect.any(String),
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/password|hash/i);
+    });
+
+    it('keeps a session that was idle for less than the idle timeout, and refreshes last seen', async () => {
+      const lastSeenAt = new Date(Date.now() - 6 * DAY_MS);
+      await testApp.prisma.session.updateMany({
+        where: { tokenHash: hashSessionToken(token) },
+        data: { lastSeenAt },
+      });
+
+      await me(token).expect(200);
+
+      const row = await sessionRow();
+      expect(row!.lastSeenAt.getTime()).toBeGreaterThan(lastSeenAt.getTime() + DAY_MS);
+    });
+
+    it('returns 401 and deletes the session once the absolute lifetime has passed', async () => {
+      await testApp.prisma.session.updateMany({
+        where: { tokenHash: hashSessionToken(token) },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      await me(token).expect(401);
+
+      expect(await sessionRow()).toBeNull();
+    });
+
+    it('returns 401 and deletes the session after the idle timeout, although the absolute lifetime has not passed', async () => {
+      await testApp.prisma.session.updateMany({
+        where: { tokenHash: hashSessionToken(token) },
+        // Idle for just over 7 days; expires_at is still ~30 days away.
+        data: { lastSeenAt: new Date(Date.now() - IDLE_MS - 60_000) },
+      });
+      const before = await sessionRow();
+      expect(before!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 20 * DAY_MS);
+
+      await me(token).expect(401);
+
+      expect(await sessionRow()).toBeNull();
+    });
+
+    it('returns 401 for a cookie that is not a real session, and for no cookie at all', async () => {
+      const fake = 'A'.repeat(43);
+      await me(fake).expect(401);
+      await me('garbage').expect(401);
+      await me().expect(401);
+
+      // The real session was not affected.
+      expect(await sessionRow()).not.toBeNull();
+    });
+  });
 });
