@@ -39,6 +39,7 @@ Local checks must match .github/workflows/ci.yml, or CI fails on things they mis
 - Multi-step DB writes use prisma.$transaction.
 - LLM calls only through apps/api/src/ai (LlmProvider interface).
 - Validate all LLM output with Zod before using it.
+- After every `shadcn add` (or init), replace any `import { cn } from "cn"` with `import { cn } from "@/lib/utils"` and remove the `cn` package from apps/web/package.json (cn() is clsx + tailwind-merge in src/lib/utils.ts). The CLI re-adds both each time.
 
 ## Commands
 - pnpm install / pnpm lint / pnpm typecheck
