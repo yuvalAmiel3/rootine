@@ -16,6 +16,7 @@ Requires Node 24 and pnpm (see `.nvmrc` and `packageManager` in `package.json`),
 ```sh
 pnpm install
 pnpm --filter @rootine/api run generate   # generate the Prisma client (needed after a fresh clone)
+pnpm --filter @rootine/shared run build     # the web app and API import the built shared package (dist)
 cp apps/api/.env.example apps/api/.env
 docker compose up -d                      # local PostgreSQL (skip if DATABASE_URL points elsewhere)
 pnpm --filter @rootine/api exec prisma migrate deploy   # create/update the tables
