@@ -34,7 +34,8 @@ describe('LoginForm validation', () => {
 
     await fillAndSubmit('', '');
 
-    expect(await screen.findAllByText(/./, { selector: 'p.text-destructive' })).toHaveLength(2);
+    expect(await screen.findByText('Enter a valid email address')).toBeVisible()
+    expect(screen.getByText('Enter your password')).toBeVisible();
     expect(screen.getByLabelText('Email')).toBeInvalid();
     expect(screen.getByLabelText('Password')).toBeInvalid();
     expect(bodies).toHaveLength(0);
@@ -46,7 +47,7 @@ describe('LoginForm validation', () => {
 
     await fillAndSubmit('not-an-email', 'secret-password');
 
-    expect(await screen.findByText(/email/i, { selector: 'p.text-destructive' })).toBeVisible();
+    expect(await screen.findByText('Enter a valid email address')).toBeVisible();
     expect(screen.getByLabelText('Password')).toBeValid();
     expect(bodies).toHaveLength(0);
   });

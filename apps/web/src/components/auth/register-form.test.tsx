@@ -34,7 +34,7 @@ describe('RegisterForm validation', () => {
 
     await fillAndSubmit({ email: 'ada@example.com', password: 'short' });
 
-    expect(await screen.findByText(/8/, { selector: 'p.text-destructive' })).toBeVisible();
+    expect(await screen.findByText('Use at least 8 characters')).toBeVisible();
     expect(screen.getByLabelText('Password')).toBeInvalid();
     expect(screen.getByLabelText('Email')).toBeValid();
     expect(bodies).toHaveLength(0);
