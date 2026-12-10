@@ -1,7 +1,7 @@
 function App() {
   return (
-    <main>
-      <h1>Rootine</h1>
+    <main className="p-8">
+      <h1 className="text-3xl font-bold">Rootine</h1>
     </main>
   )
 }

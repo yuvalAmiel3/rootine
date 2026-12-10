@@ -1,8 +1,6 @@
-:root {
-  color-scheme: light dark;
-  font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
-}
+@import 'tailwindcss';
 
-body {
-  margin: 0;
+:root {
+  /* Light only for now; dark mode comes with the real design. */
+  color-scheme: light;
 }
