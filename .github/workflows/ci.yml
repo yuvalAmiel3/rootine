@@ -43,6 +43,7 @@ jobs:
       - run: pnpm --filter @rootine/api run generate
       - run: pnpm --filter @rootine/shared run build
       - run: pnpm --filter @rootine/api run build
+      - run: pnpm --filter @rootine/web run build
 
   test:
     runs-on: ubuntu-latest
