@@ -38,8 +38,23 @@ pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
 ```sh
 pnpm lint
 pnpm typecheck
+pnpm test                                  # unit tests; the web tests need no Docker
 pnpm --filter @rootine/api run test:e2e   # needs Docker
 ```
+
+## Web app
+
+`apps/web` is React + Vite with Tailwind CSS v4 and shadcn/ui. One screen: sign in or create an account, a "Try the demo" button, and "Hello, ..." with a log out button once signed in. English only; the design comes later.
+
+- **Run:** `pnpm --filter @rootine/shared run build` once (the web app imports the built shared package), start the API, then `pnpm --filter @rootine/web run dev` and open <http://localhost:5173>. The dev server proxies `/api` to the API, see [Local development](#local-development).
+- **Server state:** TanStack Query. `GET /api/auth/me` runs on load (a 401 means "signed out"); login, register, demo and logout write the result into that query. The cache lives in memory only, and all other cached data is dropped on every sign-in and sign-out.
+- **Forms:** react-hook-form with the Zod schemas from `@rootine/shared`, so the browser and the API validate the same rules and show the same messages.
+- **Tests:** Vitest, React Testing Library and [MSW](https://mswjs.io) (`pnpm --filter @rootine/web test`). MSW answers the API calls at the network level; a request without a handler fails the test.
+- **shadcn/ui:** components live in `src/components/ui` and are ours to edit. After `shadcn add`, fix the `cn` import (see `CLAUDE.md`).
+
+### Service workers
+
+There is no service worker. If one is added later (PWA, offline support), `/api/*` must be **network-only and never cached**: those responses are per user and set the session cookie. MSW's *browser* mode registers a service worker too: start it only in development, never ship its worker file in a production build, and keep `/api` out of any caching worker. The tests use `msw/node` and add no worker.
 
 ## Authentication
 
