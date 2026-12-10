@@ -11,21 +11,24 @@ A plant-care web app. Learning/portfolio project.
 
 ## Run locally
 
-Requires Node 24 and pnpm (see `.nvmrc` and `packageManager` in `package.json`) and Docker.
+Requires Node 24 and pnpm (see `.nvmrc` and `packageManager` in `package.json`), plus a PostgreSQL database: Docker for the local one below, or any hosted Postgres (e.g. Neon) by setting `DATABASE_URL` in `apps/api/.env`. Docker is also needed for the e2e tests.
 
 ```sh
 pnpm install
 pnpm --filter @rootine/api run generate   # generate the Prisma client (needed after a fresh clone)
+pnpm --filter @rootine/shared run build     # the web app and API import the built shared package (dist)
 cp apps/api/.env.example apps/api/.env
-docker compose up -d                      # PostgreSQL
+docker compose up -d                      # local PostgreSQL (skip if DATABASE_URL points elsewhere)
+pnpm --filter @rootine/api exec prisma migrate deploy   # create/update the tables
 pnpm --filter @rootine/api run start:dev  # API
 pnpm --filter @rootine/web run dev        # Web
 ```
 
-Optional, for the one-click demo login (see [Authentication](#authentication)): apply the migrations, build, seed the demo user and set `DEMO_LOGIN_ENABLED=true` in `apps/api/.env`.
+The API start scripts load `apps/api/.env` (`--env-file`), so the file must exist (the `cp` above); `start:prod` skips a missing file. Variables already set in the environment win over the file. With a hosted database, run the migrations against its direct (not pooled) connection string.
+
+Optional, for the one-click demo login (see [Authentication](#authentication)): build, seed the demo user and set `DEMO_LOGIN_ENABLED=true` in `apps/api/.env`.
 
 ```sh
-pnpm --filter @rootine/api exec prisma migrate deploy
 pnpm --filter @rootine/api run build
 pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
 ```
@@ -35,8 +38,23 @@ pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
 ```sh
 pnpm lint
 pnpm typecheck
+pnpm test                                  # unit tests; the web tests need no Docker
 pnpm --filter @rootine/api run test:e2e   # needs Docker
 ```
+
+## Web app
+
+`apps/web` is React + Vite with Tailwind CSS v4 and shadcn/ui. One screen: sign in or create an account, a "Try the demo" button, and "Hello, ..." with a log out button once signed in. English only; the design comes later.
+
+- **Run:** `pnpm --filter @rootine/shared run build` once (the web app imports the built shared package), start the API, then `pnpm --filter @rootine/web run dev` and open <http://localhost:5173>. The dev server proxies `/api` to the API, see [Local development](#local-development).
+- **Server state:** TanStack Query. `GET /api/auth/me` runs on load (a 401 means "signed out"); login, register, demo and logout write the result into that query. The cache lives in memory only, and all other cached data is dropped on every sign-in and sign-out.
+- **Forms:** react-hook-form with the Zod schemas from `@rootine/shared`, so the browser and the API validate the same rules and show the same messages.
+- **Tests:** Vitest, React Testing Library and [MSW](https://mswjs.io) (`pnpm --filter @rootine/web test`). MSW answers the API calls at the network level; a request without a handler fails the test.
+- **shadcn/ui:** components live in `src/components/ui` and are ours to edit. After `shadcn add`, fix the `cn` import (see `CLAUDE.md`).
+
+### Service workers
+
+There is no service worker. If one is added later (PWA, offline support), `/api/*` must be **network-only and never cached**: those responses are per user and set the session cookie. MSW's *browser* mode registers a service worker too: start it only in development, never ship its worker file in a production build, and keep `/api` out of any caching worker. The tests use `msw/node` and add no worker.
 
 ## Authentication
 

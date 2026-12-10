@@ -1,0 +1,150 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { testUser } from '@/test/handlers';
+import { renderWithClient } from '@/test/render';
+import { server } from '@/test/server';
+import App from './App';
+
+const signedInAs = (user: typeof testUser) =>
+  server.use(http.get('/api/auth/me', () => HttpResponse.json({ user })));
+
+const cardTitle = () => document.querySelector('[data-slot="card-title"]');
+
+async function fillLogin() {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
+  await user.type(screen.getByLabelText('Password'), 'secret-password');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+describe('App on load', () => {
+  it('shows a loading state, then the sign-in form when nobody is signed in', async () => {
+    renderWithClient(<App />);
+
+    expect(screen.getByText('Loading…')).toBeVisible();
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(cardTitle()).toHaveTextContent('Sign in');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
+  it('greets the signed-in user by display name', async () => {
+    signedInAs(testUser);
+    renderWithClient(<App />);
+
+    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
+  });
+
+  it('falls back to the email when there is no display name', async () => {
+    signedInAs({ ...testUser, displayName: null });
+    renderWithClient(<App />);
+
+    expect(await screen.findByText('Hello, ada@example.com')).toBeVisible();
+  });
+
+  it('shows an error with a Retry button when the session check fails', async () => {
+    server.use(
+      http.get('/api/auth/me', () => HttpResponse.json({}, { status: 500 }), { once: true }),
+    );
+    renderWithClient(<App />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your session');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('App signing in', () => {
+  it('switches to the greeting after login', async () => {
+    renderWithClient(<App />);
+
+    await fillLogin();
+
+    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+  });
+
+  it('switches between sign in and create account', async () => {
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'No account yet? Create one' }));
+    expect(cardTitle()).toHaveTextContent('Create an account');
+    expect(screen.getByLabelText('Name (optional)')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Already have an account? Sign in' }));
+    expect(cardTitle()).toHaveTextContent('Sign in');
+    expect(screen.queryByLabelText('Name (optional)')).not.toBeInTheDocument();
+  });
+
+  it('registers and switches to the greeting', async () => {
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'No account yet? Create one' }));
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret-password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+  });
+
+  it('shows the login error and stays on the form', async () => {
+    server.use(
+      http.post('/api/auth/login', () => HttpResponse.json({ message: 'x' }, { status: 401 })),
+    );
+    renderWithClient(<App />);
+
+    await fillLogin();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+    expect(screen.queryByText(/^Hello/)).not.toBeInTheDocument();
+  });
+
+  it('"Try the demo" signs in without a form', async () => {
+    renderWithClient(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+
+    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+  });
+
+  it.each([404, 503])('says the demo is unavailable on a %i', async (status) => {
+    server.use(http.post('/api/auth/demo', () => HttpResponse.json({}, { status })));
+    renderWithClient(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('The demo is not available right now.')).toBeVisible();
+    expect(screen.getByLabelText('Email')).toBeVisible();
+  });
+});
+
+describe('App signing out', () => {
+  it('returns to the sign-in form after logout', async () => {
+    signedInAs(testUser);
+    renderWithClient(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+  });
+
+  it('stays signed in and says so when logout fails', async () => {
+    signedInAs(testUser);
+    server.use(http.post('/api/auth/logout', () => HttpResponse.error()));
+    renderWithClient(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
+    expect(screen.getByText('Hello, Ada')).toBeVisible();
+  });
+});

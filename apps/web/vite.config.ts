@@ -1,9 +1,21 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      // `@/foo` means `src/foo`. Keep in sync with `paths` in tsconfig.json and tsconfig.app.json.
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+  },
   server: {
     // Must match APP_ORIGIN in apps/api/.env: the API only accepts state-changing requests
     // from this origin. strictPort fails loudly instead of silently moving to another port.
