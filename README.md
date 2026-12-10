@@ -11,21 +11,23 @@ A plant-care web app. Learning/portfolio project.
 
 ## Run locally
 
-Requires Node 24 and pnpm (see `.nvmrc` and `packageManager` in `package.json`) and Docker.
+Requires Node 24 and pnpm (see `.nvmrc` and `packageManager` in `package.json`), plus a PostgreSQL database: Docker for the local one below, or any hosted Postgres (e.g. Neon) by setting `DATABASE_URL` in `apps/api/.env`. Docker is also needed for the e2e tests.
 
 ```sh
 pnpm install
 pnpm --filter @rootine/api run generate   # generate the Prisma client (needed after a fresh clone)
 cp apps/api/.env.example apps/api/.env
-docker compose up -d                      # PostgreSQL
+docker compose up -d                      # local PostgreSQL (skip if DATABASE_URL points elsewhere)
+pnpm --filter @rootine/api exec prisma migrate deploy   # create/update the tables
 pnpm --filter @rootine/api run start:dev  # API
 pnpm --filter @rootine/web run dev        # Web
 ```
 
-Optional, for the one-click demo login (see [Authentication](#authentication)): apply the migrations, build, seed the demo user and set `DEMO_LOGIN_ENABLED=true` in `apps/api/.env`.
+The API start scripts load `apps/api/.env` (`--env-file`), so the file must exist (the `cp` above); `start:prod` skips a missing file. Variables already set in the environment win over the file. With a hosted database, run the migrations against its direct (not pooled) connection string.
+
+Optional, for the one-click demo login (see [Authentication](#authentication)): build, seed the demo user and set `DEMO_LOGIN_ENABLED=true` in `apps/api/.env`.
 
 ```sh
-pnpm --filter @rootine/api exec prisma migrate deploy
 pnpm --filter @rootine/api run build
 pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
 ```
