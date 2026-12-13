@@ -10,7 +10,7 @@ import App from './App';
 const signedInAs = (user: typeof testUser) =>
   server.use(http.get('/api/auth/me', () => HttpResponse.json({ user })));
 
-const cardTitle = () => document.querySelector('[data-slot="card-title"]');
+const pageTitle = () => screen.getByRole('heading', { level: 1 });
 
 async function fillLogin() {
   const user = userEvent.setup();
@@ -25,7 +25,7 @@ describe('App on load', () => {
 
     expect(screen.getByText('Loading…')).toBeVisible();
     expect(await screen.findByLabelText('Email')).toBeVisible();
-    expect(cardTitle()).toHaveTextContent('Sign in');
+    expect(pageTitle()).toHaveTextContent('Sign in');
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
 
@@ -74,11 +74,11 @@ describe('App signing in', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'No account yet? Create one' }));
-    expect(cardTitle()).toHaveTextContent('Create an account');
+    expect(pageTitle()).toHaveTextContent('Create an account');
     expect(screen.getByLabelText('Name (optional)')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Already have an account? Sign in' }));
-    expect(cardTitle()).toHaveTextContent('Sign in');
+    expect(pageTitle()).toHaveTextContent('Sign in');
     expect(screen.queryByLabelText('Name (optional)')).not.toBeInTheDocument();
   });
 

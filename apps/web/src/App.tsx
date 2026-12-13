@@ -28,8 +28,7 @@ function Screen() {
 
 function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
-      <h1 className="text-3xl font-bold">Rootine</h1>
+    <main className="flex min-h-screen flex-col items-center justify-center p-6">
       <Screen />
     </main>
   );
