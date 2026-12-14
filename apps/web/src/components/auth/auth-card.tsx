@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApiError } from '@/lib/api';
 import { authErrorMessage } from '@/lib/auth-errors';
 import { useDemoLogin } from '@/lib/auth';
+import { Brand } from './brand';
 import { LoginForm } from './login-form';
 import { RegisterForm } from './register-form';
 
@@ -22,11 +22,13 @@ export function AuthCard() {
       : authErrorMessage(demo.error);
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>{mode === 'login' ? 'Sign in' : 'Create an account'}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <div className="grid w-full max-w-sm gap-8">
+      <Brand />
+      <h1 className="text-3xl font-semibold tracking-tight">
+        {mode === 'login' ? 'Sign in' : 'Create an account'}
+      </h1>
+
+      <div className="grid gap-4">
         {mode === 'login' ? <LoginForm /> : <RegisterForm />}
 
         <Button
@@ -36,23 +38,24 @@ export function AuthCard() {
         >
           {mode === 'login' ? 'No account yet? Create one' : 'Already have an account? Sign in'}
         </Button>
+      </div>
 
-        <div className="grid gap-2 border-t pt-4">
-          {demo.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>{demoMessage}</AlertDescription>
-            </Alert>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={demo.isPending}
-            onClick={() => demo.mutate()}
-          >
-            {demo.isPending ? 'Starting the demo…' : 'Try the demo'}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="grid gap-3 border-t pt-6">
+        {demo.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>{demoMessage}</AlertDescription>
+          </Alert>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled={demo.isPending}
+          onClick={() => demo.mutate()}
+        >
+          {demo.isPending ? 'Starting the demo…' : 'Try the demo'}
+        </Button>
+      </div>
+    </div>
   );
 }

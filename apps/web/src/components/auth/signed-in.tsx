@@ -3,25 +3,29 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLogout } from '@/lib/auth';
+import { Brand } from './brand';
 
 export function SignedIn({ user }: { user: User }) {
   const logout = useLogout();
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>Hello, {user.displayName ?? user.email}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {logout.isError && (
-          <Alert variant="destructive">
-            <AlertDescription>Could not sign out. Please try again.</AlertDescription>
-          </Alert>
-        )}
-        <Button type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
-          {logout.isPending ? 'Signing out…' : 'Log out'}
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="grid w-full max-w-sm gap-8">
+      <Brand />
+      <Card>
+        <CardHeader>
+          <CardTitle>Hello, {user.displayName ?? user.email}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {logout.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>Could not sign out. Please try again.</AlertDescription>
+            </Alert>
+          )}
+          <Button type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+            {logout.isPending ? 'Signing out…' : 'Log out'}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
