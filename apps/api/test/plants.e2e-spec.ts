@@ -376,6 +376,18 @@ describe('Plants (e2e)', () => {
     //  4. Assert the database: is Bob's plant still there, and unchanged? A 404 alone does not
     //     prove nothing was deleted, so read the row back with `testApp.prisma`.
     //  5. Bonus: make sure the test would FAIL if the service forgot `userId` in the where clause.
-    it.todo("user A cannot delete user B's plant");
+    
+    it("user A cannot delete user B's plant", async () => {
+      // Arrange: a plant owned by Bob
+      const bobs = await plant(bob, 'Intruder', 'Pothos');
+
+      // Act + assert: Ann tries to delete Bob's plant
+      await remove(ann, bobs.id).expect(404);
+
+      // Assert the database: Bob's plant is still there, unchanged
+      const row = await testApp.prisma.plant.findUnique({ where: { id: bobs.id } });
+      expect(row).not.toBeNull();
+      expect(row?.nickname).toBe('Intruder');
+    });
   });
 });
