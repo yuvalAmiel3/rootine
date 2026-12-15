@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { testUser } from '@/test/handlers';
 import { renderWithClient } from '@/test/render';
@@ -9,6 +10,12 @@ import App from './App';
 
 const signedInAs = (user: typeof testUser) =>
   server.use(http.get('/api/auth/me', () => HttpResponse.json({ user })));
+
+// Stands in for the browser's Back button.
+function BackButton() {
+  const navigate = useNavigate();
+  return <button onClick={() => void navigate(-1)}>Browser back</button>;
+}
 
 const pageTitle = () => screen.getByRole('heading', { level: 1 });
 
@@ -147,4 +154,30 @@ describe('App signing out', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(screen.getByText('Hello, Ada')).toBeVisible();
   });
+  it('goes back to the home screen after logout, so the next login does not land on /profile', async () => {
+    signedInAs(testUser);
+    renderWithClient(
+      <>
+        <App />
+        <BackButton />
+      </>,
+    );
+    const user = userEvent.setup();
+
+    // Home -> profile (a normal navigation, so Back would lead to home), then log out.
+    await user.click(await screen.findByRole('link', { name: 'Open profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+
+    // Sign in again: the address was reset, so the user lands on home, not on the profile.
+    await fillLogin();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+
+    // And Back does not return to the profile: the logout replaced that history entry.
+    await user.click(screen.getByRole('button', { name: 'Browser back' }));
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+  });
+
 });
