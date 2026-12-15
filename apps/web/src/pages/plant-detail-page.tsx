@@ -12,19 +12,25 @@ import { usePlant, useRooms } from '@/lib/plants';
 // No bottom nav here, like the prototype: the photo fills the top and a back arrow floats on it.
 function Frame({ hero, children }: { hero: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md">
+    <div className="min-h-screen w-full">
+      {/* The photo spans the whole width (capped in height on wide screens); the text stays in a narrow column. */}
       <div className="relative">
         {hero}
-        <BackButton className="absolute top-4 left-4" />
+        <div className="absolute inset-x-0 top-4">
+          <div className="mx-auto w-full max-w-md px-4">
+            <BackButton />
+          </div>
+        </div>
       </div>
-      <main className="grid gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto grid w-full max-w-md gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
     </div>
   );
 }
 
-const emptyHero = <div className="aspect-[4/3] w-full bg-muted" />;
+const heroClass = 'aspect-[4/3] max-h-[28rem] w-full';
+const emptyHero = <div className={`${heroClass} bg-muted`} />;
 
 export function PlantDetailPage() {
   const { id = '' } = useParams();
@@ -74,7 +80,7 @@ export function PlantDetailPage() {
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
 
   return (
-    <Frame hero={<PlantPhoto plant={plant.data} className="aspect-[4/3] w-full" />}>
+    <Frame hero={<PlantPhoto plant={plant.data} className={heroClass} />}>
       <div className="grid gap-1">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {plant.data.speciesLabel}

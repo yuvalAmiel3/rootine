@@ -8,7 +8,7 @@ export function PlantCard({ plant, roomName }: { plant: Plant; roomName?: string
       to={`/plants/${plant.id}`}
       className="grid gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <PlantPhoto plant={plant} className="aspect-[4/5] w-full rounded-xl" />
+      <PlantPhoto plant={plant} className="aspect-square w-full rounded-xl" />
       <span className="grid gap-0.5 px-0.5">
         <strong className="font-semibold">{plant.nickname}</strong>
         <span className="text-sm text-muted-foreground">{plant.speciesLabel}</span>

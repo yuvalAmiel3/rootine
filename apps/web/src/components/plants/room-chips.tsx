@@ -1,5 +1,5 @@
 import type { Room } from '@rootine/shared';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 function Chip({
@@ -28,7 +28,8 @@ function Chip({
   );
 }
 
-// "All" plus one chip per room, written like "Living room (3)". Scrolls sideways when full.
+// "All" plus one chip per room, written like "Living room (3)". Scrolls sideways when full:
+// no scrollbar, and a fade on the right edge while there is more to see.
 export function RoomChips({
   rooms,
   selectedRoomId,
@@ -38,16 +39,41 @@ export function RoomChips({
   selectedRoomId: string | undefined;
   onSelect: (roomId: string | undefined) => void;
 }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [moreToSee, setMoreToSee] = useState(false);
+
+  const updateFade = () => {
+    const el = scroller.current;
+    if (el) setMoreToSee(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  };
+  // Check again when the chips change (a room added or renamed).
+  useEffect(updateFade, [rooms]);
+
   return (
-    <div role="group" aria-label="Filter plants by room" className="-mx-5 flex gap-2 overflow-x-auto px-5">
-      <Chip selected={!selectedRoomId} onClick={() => onSelect(undefined)}>
-        All
-      </Chip>
-      {rooms.map((room) => (
-        <Chip key={room.id} selected={room.id === selectedRoomId} onClick={() => onSelect(room.id)}>
-          {room.name} ({room.plantCount})
+    <div className="relative -mx-5">
+      <div
+        ref={scroller}
+        onScroll={updateFade}
+        role="group"
+        aria-label="Filter plants by room"
+        className="flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <Chip selected={!selectedRoomId} onClick={() => onSelect(undefined)}>
+          All
         </Chip>
-      ))}
+        {rooms.map((room) => (
+          <Chip key={room.id} selected={room.id === selectedRoomId} onClick={() => onSelect(room.id)}>
+            {room.name} ({room.plantCount})
+          </Chip>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent transition-opacity',
+          moreToSee ? 'opacity-100' : 'opacity-0',
+        )}
+      />
     </div>
   );
 }
