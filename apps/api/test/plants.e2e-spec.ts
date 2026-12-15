@@ -243,4 +243,139 @@ describe('Plants (e2e)', () => {
         .expect(404);
     });
   });
+
+  describe('PATCH /api/plants/:id', () => {
+    const patch = (user: TestUser, id: string, body: object) =>
+      http().patch(`/api/plants/${id}`).set('Cookie', user.cookie).send(body);
+
+    it('rejects requests without a session', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+      await http().patch(`/api/plants/${p.id}`).send({ nickname: 'X' }).expect(401);
+    });
+
+    it('updates the fields that are sent and leaves the others', async () => {
+      const kitchen = await room(ann, 'Kitchen');
+      const p = await plant(ann, 'Monty', 'Monstera', kitchen.id);
+
+      const res = await patch(ann, p.id, { nickname: 'Big Monty' }).expect(200);
+
+      expect(res.body.plant).toMatchObject({
+        id: p.id,
+        nickname: 'Big Monty',
+        speciesLabel: 'Monstera',
+        roomId: kitchen.id,
+      });
+    });
+
+    it('rejects an empty body with 400', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+      await patch(ann, p.id, {}).expect(400);
+    });
+
+    it('moves a plant to another of your rooms', async () => {
+      const kitchen = await room(ann, 'Kitchen');
+      const bedroom = await room(ann, 'Bedroom');
+      const p = await plant(ann, 'Monty', 'Monstera', kitchen.id);
+
+      const res = await patch(ann, p.id, { roomId: bedroom.id }).expect(200);
+
+      expect(res.body.plant.roomId).toBe(bedroom.id);
+    });
+
+    it('removes the plant from its room with roomId: null', async () => {
+      const kitchen = await room(ann, 'Kitchen');
+      const p = await plant(ann, 'Monty', 'Monstera', kitchen.id);
+
+      const res = await patch(ann, p.id, { roomId: null }).expect(200);
+
+      expect(res.body.plant.roomId).toBeNull();
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: p.id } });
+      expect(row.roomId).toBeNull();
+    });
+
+    it('keeps the room when roomId is not in the body', async () => {
+      const kitchen = await room(ann, 'Kitchen');
+      const p = await plant(ann, 'Monty', 'Monstera', kitchen.id);
+
+      await patch(ann, p.id, { nickname: 'Renamed' }).expect(200);
+
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: p.id } });
+      expect(row.roomId).toBe(kitchen.id);
+    });
+
+    it('ignores photoUrl in the body', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+
+      const res = await patch(ann, p.id, { nickname: 'Renamed', photoUrl: 'https://evil.example/x.png' })
+        .expect(200);
+
+      expect(res.body.plant.photoUrl).toBeNull();
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: p.id } });
+      expect(row.photoUrl).toBeNull();
+      // A body with nothing but photoUrl has nothing to change, so it is an empty update.
+      await patch(ann, p.id, { photoUrl: 'https://evil.example/x.png' }).expect(400);
+    });
+
+    it("returns 404 and changes nothing for another user's plant", async () => {
+      const bobs = await plant(bob, 'Intruder', 'Pothos');
+
+      await patch(ann, bobs.id, { nickname: 'Hijacked' }).expect(404);
+
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: bobs.id } });
+      expect(row.nickname).toBe('Intruder');
+    });
+
+    it("returns 404 and changes nothing when moving a plant into another user's room", async () => {
+      const bobsRoom = await room(bob, 'Garage');
+      const p = await plant(ann, 'Monty', 'Monstera');
+
+      await patch(ann, p.id, { roomId: bobsRoom.id }).expect(404);
+
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: p.id } });
+      expect(row.roomId).toBeNull();
+    });
+
+    it('rejects a malformed id and a malformed roomId with 400, not 500', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+
+      await patch(ann, '123', { nickname: 'X' }).expect(400);
+      await patch(ann, p.id, { roomId: 'not-a-uuid' }).expect(400);
+    });
+  });
+
+  describe('DELETE /api/plants/:id', () => {
+    const remove = (user: TestUser, id: string) =>
+      http().delete(`/api/plants/${id}`).set('Cookie', user.cookie);
+
+    it('rejects requests without a session', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+      await http().delete(`/api/plants/${p.id}`).expect(401);
+    });
+
+    it('deletes your own plant', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+
+      await remove(ann, p.id).expect(204);
+
+      expect(await testApp.prisma.plant.findUnique({ where: { id: p.id } })).toBeNull();
+    });
+
+    it('returns 404 for a plant that does not exist', async () => {
+      await remove(ann, '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f').expect(404);
+    });
+
+    it('rejects a malformed id with 400, not 500', async () => {
+      await remove(ann, '123').expect(400);
+    });
+
+    // TODO(you): write "user A cannot delete user B's plant". Steps:
+    //  1. Arrange: create a plant owned by `bob` (the `plant()` helper above does it).
+    //  2. Act: call `remove(ann, <bob's plant id>)`.
+    //  3. Assert the response: which status code? Is it the same one as for a plant that
+    //     does not exist (see the test above)? Why does that matter?
+    //  4. Assert the database: is Bob's plant still there, and unchanged? A 404 alone does not
+    //     prove nothing was deleted, so read the row back with `testApp.prisma`.
+    //  5. Bonus: make sure the test would FAIL if the service forgot `userId` in the where clause.
+    it.todo("user A cannot delete user B's plant");
+  });
 });
