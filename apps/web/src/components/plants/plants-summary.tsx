@@ -12,6 +12,24 @@
 //    copies of the same ternary.
 //  - It is a normal component: call the hooks inside it, return JSX like
 //    <p className="text-sm text-muted-foreground">...</p>.
+import { usePlants, useRooms } from '@/lib/plants';
+
+function pluralize(count: number, word: string) {
+  return `${count} ${count === 1 ? word : `${word}s`}`;
+}
+
 export function PlantsSummary() {
-  return null;
+  const plants = usePlants();
+  const rooms = useRooms();
+
+  if (!plants.data || !rooms.data) return null;
+
+  const plantCount = plants.data.length;
+  const roomCount = rooms.data.length;
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      {pluralize(plantCount, 'plant')} · {pluralize(roomCount, 'room')}
+    </p>
+  );
 }
