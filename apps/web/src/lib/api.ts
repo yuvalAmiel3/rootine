@@ -14,7 +14,7 @@ export class ApiError extends Error {
 // Same origin as the page (Vite proxies /api in dev, nginx in production), so the httpOnly
 // session cookie is sent automatically and the browser adds the Origin header the API checks.
 // Node's fetch (tests) needs an absolute URL, hence the origin.
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+export async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   if (init.body !== undefined) headers.set('Content-Type', 'application/json')
 
