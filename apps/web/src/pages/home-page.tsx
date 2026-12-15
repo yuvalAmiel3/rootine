@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyPlants } from '@/components/plants/empty-plants';
 import { PlantCard } from '@/components/plants/plant-card';
 import { PlantSearch } from '@/components/plants/plant-search';
+import { PlantsSummary } from '@/components/plants/plants-summary';
 import { PlantsSkeleton } from '@/components/plants/plants-skeleton';
 import { RoomChips } from '@/components/plants/room-chips';
 import { usePlants, useRooms } from '@/lib/plants';
@@ -82,6 +83,7 @@ export function HomePage() {
           {today()}
         </span>
         <h1 className="text-2xl font-semibold tracking-tight">Your plants</h1>
+        <PlantsSummary />
       </div>
 
       <PlantSearch value={text} onChange={setText} />
