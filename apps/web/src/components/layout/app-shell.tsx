@@ -19,8 +19,8 @@ export function AppShell({ user }: { user: User }) {
           {initial}
         </Link>
       </header>
-      {/* Bottom padding keeps the last item clear of the fixed nav. */}
-      <main className="flex-1 px-5 pb-28">
+      {/* Bottom padding keeps the last row clear of the floating nav (about 6rem tall, plus its offset). */}
+      <main className="flex-1 px-5 pb-[calc(8rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
       <BottomNav />
