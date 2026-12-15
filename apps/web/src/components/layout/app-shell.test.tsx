@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import App from '@/App';
 import { testUser } from '@/test/handlers';
+import { kitchen } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 
@@ -84,6 +85,25 @@ describe('App shell', () => {
 
     await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(6));
+  });
+
+  it('opens a plant from the grid, without the nav, and Back keeps the room filter', async () => {
+    signedIn();
+    renderWithClient(<App />, { route: `/?room=${kitchen.id}` });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: /Pothos/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Pothos' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+
+    expect(await screen.findByRole('button', { name: 'Kitchen (2)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
   });
 
 });
