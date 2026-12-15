@@ -37,6 +37,7 @@ describe('Rooms (e2e)', () => {
       id: expect.any(String),
       name: 'Kitchen',
       createdAt: expect.any(String),
+      plantCount: 0,
     });
     const row = await testApp.prisma.room.findUniqueOrThrow({ where: { id: res.body.room.id } });
     expect(row.userId).toBe(ann.id);
@@ -68,5 +69,30 @@ describe('Rooms (e2e)', () => {
 
     const bobs = await http().get('/api/rooms').set('Cookie', bob.cookie).expect(200);
     expect(bobs.body.items.map((r: { name: string }) => r.name)).toEqual(['Garage']);
+  });
+
+  it('counts only the user own plants in each room', async () => {
+
+    // A room for Ann, through the real endpoint
+    const created = await http()
+      .post('/api/rooms')
+      .set('Cookie', ann.cookie)
+      .send({ name: 'Kitchen' })
+      .expect(201);
+    const roomId = created.body.room.id;
+
+    // Ann's own plant, in her room
+    await testApp.prisma.plant.create({
+      data: { userId: ann.id, roomId, nickname: 'Monty', speciesLabel: 'Monstera' },
+    });
+
+    // The "bug": Bob's plant in Ann's room, inserted directly to bypass the service
+    await testApp.prisma.plant.create({
+      data: { userId: bob.id, roomId, nickname: 'Intruder', speciesLabel: 'Pothos' },
+    });
+
+    // Ann asks for her rooms: only her own plant is counted
+    const res = await http().get('/api/rooms').set('Cookie', ann.cookie).expect(200);
+    expect(res.body.items[0].plantCount).toBe(1);
   });
 });

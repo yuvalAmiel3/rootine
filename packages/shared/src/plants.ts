@@ -11,6 +11,7 @@ export const roomSchema = z.object({
   id: z.string(),
   name: z.string(),
   createdAt: z.iso.datetime(),
+  plantCount: z.int().nonnegative(),
 });
 export type Room = z.infer<typeof roomSchema>;
 
