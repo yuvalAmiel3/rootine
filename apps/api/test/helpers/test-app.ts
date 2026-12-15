@@ -73,6 +73,8 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
       };
     },
     async resetDb() {
+      await prisma.plant.deleteMany();
+      await prisma.room.deleteMany();
       await prisma.session.deleteMany();
       await prisma.user.deleteMany();
     },

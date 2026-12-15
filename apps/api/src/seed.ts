@@ -3,6 +3,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { upsertDemoUser } from './auth/demo';
+import { upsertDemoPlants } from './plants/demo-plants';
 
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -12,6 +13,8 @@ async function main(): Promise<void> {
   try {
     const user = await upsertDemoUser(prisma);
     console.log(`Demo user ready: ${user.email}`);
+    await upsertDemoPlants(prisma, user.id);
+    console.log('Demo rooms and plants ready');
   } finally {
     await prisma.$disconnect();
   }

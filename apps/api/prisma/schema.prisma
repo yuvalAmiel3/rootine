@@ -16,6 +16,8 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
   sessions     Session[]
+  rooms        Room[]
+  plants       Plant[]
 
   @@map("users")
 }
@@ -35,4 +37,40 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model Room {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  plants    Plant[]
+
+  // One "Kitchen" per user. Also lets the demo seed upsert rooms by name.
+  @@unique([userId, name])
+  @@map("rooms")
+}
+
+model Plant {
+  id           String   @id @default(uuid())
+  // Kept on the plant (not only via the room) so ownership is one `WHERE user_id = ?`,
+  // and plants without a room still have an owner.
+  userId       String   @map("user_id")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Deleting a room keeps its plants; they just end up with no room.
+  roomId       String?  @map("room_id")
+  room         Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  nickname     String
+  // Free text for now; a plant_types table comes with the identification feature.
+  speciesLabel String   @map("species_label")
+  // Always null until real uploads (S3) exist.
+  photoUrl     String?  @map("photo_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([roomId])
+  @@map("plants")
 }

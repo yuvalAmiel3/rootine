@@ -1,0 +1,76 @@
+import { z } from 'zod';
+
+const name = (max: number, label: string) =>
+  z.string().trim().min(1, `Enter a ${label}`).max(max, `Use at most ${max} characters`);
+
+const roomName = name(40, 'room name');
+
+// ---- Rooms ----
+
+export const roomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+  plantCount: z.int().nonnegative(),
+});
+export type Room = z.infer<typeof roomSchema>;
+
+export const createRoomSchema = z.object({ name: roomName });
+export type CreateRoomInput = z.infer<typeof createRoomSchema>;
+
+export const roomResponseSchema = z.object({ room: roomSchema });
+export type RoomResponse = z.infer<typeof roomResponseSchema>;
+
+// An envelope (not a bare array) so fields like nextCursor can be added without a breaking change.
+export const roomListResponseSchema = z.object({ items: z.array(roomSchema) });
+export type RoomListResponse = z.infer<typeof roomListResponseSchema>;
+
+// ---- Plants ----
+
+// photoUrl is deliberately not accepted as input: it is always null until real uploads exist.
+export const plantSchema = z.object({
+  id: z.string(),
+  roomId: z.string().nullable(),
+  nickname: z.string(),
+  speciesLabel: z.string(),
+  photoUrl: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Plant = z.infer<typeof plantSchema>;
+
+export const createPlantSchema = z.object({
+  nickname: name(60, 'nickname'),
+  speciesLabel: name(60, 'species'),
+  // Must be one of the caller's own rooms; the API answers 404 for anyone else's.
+  roomId: z.uuid().nullable().optional(),
+});
+export type CreatePlantInput = z.infer<typeof createPlantSchema>;
+
+// PATCH: every field optional. `roomId: null` takes the plant out of its room.
+export const updatePlantSchema = createPlantSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field to change' });
+export type UpdatePlantInput = z.infer<typeof updatePlantSchema>;
+
+// Route params and query strings arrive as strings, so these are validated like request bodies.
+export const idParamSchema = z.object({ id: z.uuid() });
+export type IdParam = z.infer<typeof idParamSchema>;
+
+export const listPlantsQuerySchema = z.object({
+  roomId: z.uuid().optional(),
+  // An empty ?q= means "no search", not "match nothing".
+  q: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});
+export type ListPlantsQuery = z.infer<typeof listPlantsQuerySchema>;
+
+export const plantResponseSchema = z.object({ plant: plantSchema });
+export type PlantResponse = z.infer<typeof plantResponseSchema>;
+
+export const plantListResponseSchema = z.object({ items: z.array(plantSchema) });
+export type PlantListResponse = z.infer<typeof plantListResponseSchema>;
