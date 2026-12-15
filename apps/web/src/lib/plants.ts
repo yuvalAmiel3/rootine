@@ -61,4 +61,19 @@ export function useCreateRoom() {
   })
 }
 
-// useDeletePlant is intentionally missing: it is written by hand in step 5.
+// TODO(you): finish useDeletePlant. As it stands the plant IS deleted on the server, but nothing
+// on screen learns about it: Home would keep showing the deleted plant and its room's old count
+// for up to staleTime (30 s), because the cached lists are never refreshed.
+//
+// Hints:
+//  - Look at useCreatePlant and useUpdatePlant above: what do they do in onSuccess?
+//  - After a delete, which cached data is wrong? The plant lists, and the room counts (the
+//    plant's room now has one plant fewer). Which keys are those?
+//  - Careful: ['plants'] is also the prefix of this plant's own detail query
+//    (plantKey(id)). The detail page is still mounted when onSuccess runs, so invalidating it
+//    would refetch a plant that no longer exists and flash a 404 before the page navigates away.
+//    Look at queryClient.removeQueries({ queryKey }) and think about what to invalidate instead.
+//  - mutationFn receives the id you pass to mutate(id).
+export function useDeletePlant() {
+  return useMutation({ mutationFn: (id: string) => api.deletePlant(id) })
+}
