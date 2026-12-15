@@ -1,0 +1,42 @@
+import type { PrismaClient } from '../../generated/prisma/client';
+
+const DEMO_ROOMS = ['Living room', 'Bedroom', 'Kitchen'] as const;
+
+const DEMO_PLANTS = [
+  { nickname: 'Monty', speciesLabel: 'Monstera', room: 'Living room' },
+  { nickname: 'Fig', speciesLabel: 'Fiddle-leaf fig', room: 'Living room' },
+  { nickname: 'Sansa', speciesLabel: 'Snake plant', room: 'Bedroom' },
+  { nickname: 'Pothos', speciesLabel: 'Golden pothos', room: 'Kitchen' },
+  { nickname: 'Pepper', speciesLabel: 'Peperomia', room: 'Kitchen' },
+  { nickname: 'Zed', speciesLabel: 'ZZ plant', room: 'Bedroom' },
+] as const satisfies readonly { nickname: string; speciesLabel: string; room: (typeof DEMO_ROOMS)[number] }[];
+
+/**
+ * Gives the demo user their 3 rooms and 6 plants. Idempotent: rooms are upserted by
+ * (user, name) and a plant is only created if the user has none with that nickname, so running
+ * it on every deploy never duplicates anything. photoUrl stays empty until uploads exist.
+ *
+ * One transaction, so a failure halfway can't leave the demo account with a few rooms and no plants.
+ */
+export async function upsertDemoPlants(db: PrismaClient, userId: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const roomIds = new Map<string, string>();
+    for (const name of DEMO_ROOMS) {
+      const room = await tx.room.upsert({
+        where: { userId_name: { userId, name } },
+        update: {},
+        create: { userId, name },
+      });
+      roomIds.set(name, room.id);
+    }
+
+    for (const { nickname, speciesLabel, room } of DEMO_PLANTS) {
+      const exists = await tx.plant.findFirst({ where: { userId, nickname }, select: { id: true } });
+      if (!exists) {
+        await tx.plant.create({
+          data: { userId, nickname, speciesLabel, roomId: roomIds.get(room) },
+        });
+      }
+    }
+  });
+}
