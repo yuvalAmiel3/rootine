@@ -31,7 +31,7 @@ describe('App on load', () => {
 
   it('greets the signed-in user by display name', async () => {
     signedInAs(testUser);
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     expect(await screen.findByText('Hello, Ada')).toBeVisible();
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('App on load', () => {
 
   it('falls back to the email when there is no display name', async () => {
     signedInAs({ ...testUser, displayName: null });
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     expect(await screen.findByText('Hello, ada@example.com')).toBeVisible();
   });
@@ -60,12 +60,12 @@ describe('App on load', () => {
 });
 
 describe('App signing in', () => {
-  it('switches to the greeting after login', async () => {
+  it('shows the home screen after login', async () => {
     renderWithClient(<App />);
 
     await fillLogin();
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
 
@@ -82,7 +82,7 @@ describe('App signing in', () => {
     expect(screen.queryByLabelText('Name (optional)')).not.toBeInTheDocument();
   });
 
-  it('registers and switches to the greeting', async () => {
+  it('registers and shows the home screen', async () => {
     renderWithClient(<App />);
     const user = userEvent.setup();
 
@@ -91,7 +91,7 @@ describe('App signing in', () => {
     await user.type(screen.getByLabelText('Password'), 'secret-password');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it('shows the login error and stays on the form', async () => {
@@ -111,7 +111,7 @@ describe('App signing in', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it.each([404, 503])('says the demo is unavailable on a %i', async (status) => {
@@ -129,7 +129,7 @@ describe('App signing in', () => {
 describe('App signing out', () => {
   it('returns to the sign-in form after logout', async () => {
     signedInAs(testUser);
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
@@ -140,7 +140,7 @@ describe('App signing out', () => {
   it('stays signed in and says so when logout fails', async () => {
     signedInAs(testUser);
     server.use(http.post('/api/auth/logout', () => HttpResponse.error()));
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 

@@ -1,0 +1,76 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import App from '@/App';
+import { testUser } from '@/test/handlers';
+import { renderWithClient } from '@/test/render';
+import { server } from '@/test/server';
+
+const signedIn = () =>
+  server.use(http.get('/api/auth/me', () => HttpResponse.json({ user: testUser })));
+
+const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
+
+describe('App shell', () => {
+  it('shows the header with the avatar and the bottom nav on the home screen', async () => {
+    signedIn();
+    renderWithClient(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open profile' })).toHaveTextContent('A');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Check a plant' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('moves between Home, Check and Ask, marking the current tab', async () => {
+    signedIn();
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Your plants' });
+
+    await user.click(screen.getByRole('link', { name: 'Ask' }));
+    expect(screen.getByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+
+    await user.click(screen.getByRole('link', { name: 'Check a plant' }));
+    expect(screen.getByRole('heading', { name: 'Check a plant' })).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
+  });
+
+  it('opens the profile from the avatar, without the bottom nav, and goes back', async () => {
+    signedIn();
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'Open profile' }));
+
+    expect(screen.getByText('Hello, Ada')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Go back' }));
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(nav()).toBeVisible();
+  });
+
+  it('shows a not-found page, with the nav, for an unknown address', async () => {
+    signedIn();
+    renderWithClient(<App />, { route: '/nope' });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Back to your plants' }));
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
+  });
+
+  it('still asks signed-out visitors to sign in, whatever address they open', async () => {
+    renderWithClient(<App />, { route: '/profile' });
+
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+  });
+});
