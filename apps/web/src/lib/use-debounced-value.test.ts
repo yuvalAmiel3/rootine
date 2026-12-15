@@ -1,15 +1,61 @@
-// TODO(you): tests for useDebouncedValue. Hints:
-//  - renderHook from @testing-library/react, with `initialProps` and `rerender` to change the value.
-//  - vi.useFakeTimers() in beforeEach and vi.useRealTimers() in afterEach.
-//  - Move time with vi.advanceTimersByTime(ms) wrapped in act(...) so React can re-render.
-//  - Check that the value does NOT change just before the delay and DOES change right after it.
-//  - The interesting one: change the value twice within the delay, and check that only the
-//    last value arrives, and that the timer restarted (the first change's timer was cleaned up).
-import { describe, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useDebouncedValue } from './use-debounced-value';
 
 describe('useDebouncedValue', () => {
-  it.todo('returns the initial value immediately');
-  it.todo('keeps the old value until the delay has passed, then returns the new one');
-  it.todo('restarts the wait when the value changes again before the delay is over');
-  it.todo('works for non-string values');
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('returns the initial value immediately', () => {
+    const { result } = renderHook(() => useDebouncedValue('a', 300));
+    expect(result.current).toBe('a');
+  });
+
+  it('keeps the old value until the delay has passed, then returns the new one', () => {
+    const { result, rerender } = renderHook(
+      ({ value }) => useDebouncedValue(value, 300),
+      { initialProps: { value: 'a' } },
+    );
+
+    rerender({ value: 'b' }); // the user typed "b"
+
+    act(() => vi.advanceTimersByTime(299));
+    expect(result.current).toBe('a'); // one ms before the delay
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current).toBe('b'); // exactly at the delay
+  });
+
+  it('restarts the wait when the value changes again before the delay is over', () => {
+    const { result, rerender } = renderHook(
+      ({ value }) => useDebouncedValue(value, 300),
+      { initialProps: { value: 'a' } },
+    );
+
+    rerender({ value: 'b' });
+    act(() => vi.advanceTimersByTime(200)); // typing again before b's timer is done
+    rerender({ value: 'c' });
+
+    act(() => vi.advanceTimersByTime(200)); // 400 ms after b, but only 200 after c
+    expect(result.current).toBe('a');
+
+    act(() => vi.advanceTimersByTime(100)); // 300 ms after c
+    expect(result.current).toBe('c');
+  });
+
+  it('works for non-string values', () => {
+    const { result, rerender } = renderHook(
+      ({ value }) => useDebouncedValue(value, 300),
+      { initialProps: { value: 1 } },
+    );
+
+    rerender({ value: 2 });
+    act(() => vi.advanceTimersByTime(300));
+    expect(result.current).toBe(2);
+  });
 });
