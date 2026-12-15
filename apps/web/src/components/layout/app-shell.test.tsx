@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -73,4 +73,17 @@ describe('App shell', () => {
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
   });
+  it('resets the search and room filters when the Home tab is tapped', async () => {
+    signedIn();
+    renderWithClient(<App />, { route: '/?q=fig' });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('searchbox')).toHaveValue('fig');
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(6));
+  });
+
 });

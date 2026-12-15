@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { makePlant, samplePlants } from '@/test/fixtures';
+import { kitchen, livingRoom, makePlant, samplePlants } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import { HomePage } from './home-page';
@@ -88,5 +89,127 @@ describe('HomePage', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(samplePlants.length);
     expect(screen.queryByText('Living room')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// Shows the address, so tests can check that the filters are kept in it.
+function LocationProbe() {
+  return <p aria-label="address">{useLocation().search}</p>;
+}
+const address = () => screen.getByLabelText('address').textContent;
+const plantNames = () =>
+  screen.queryAllByRole('link').map((link) => link.querySelector('strong')?.textContent);
+const renderHome = (route = '/') =>
+  renderWithClient(
+    <>
+      <HomePage />
+      <LocationProbe />
+    </>,
+    { route },
+  );
+
+describe('HomePage room chips', () => {
+  it('shows "All" and one chip per room with its plant count', async () => {
+    renderHome();
+
+    expect(await screen.findByRole('button', { name: 'Living room (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Bedroom (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Kitchen (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('filters by room when a chip is clicked, and "All" shows everything again', async () => {
+    renderHome();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Kitchen (2)' }));
+
+    await waitFor(() => expect(plantNames()).toEqual(['Pothos', 'Pepper']));
+    expect(screen.getByRole('button', { name: 'Kitchen (2)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
+    expect(address()).toBe(`?room=${kitchen.id}`);
+
+    await user.click(screen.getByRole('button', { name: 'All' }));
+
+    await waitFor(() => expect(plantNames()).toHaveLength(6));
+    expect(address()).toBe('');
+  });
+
+  it('starts filtered when the address has a room', async () => {
+    renderHome(`/?room=${livingRoom.id}`);
+
+    await waitFor(() => expect(plantNames()).toEqual(['Monty', 'Fig']));
+    expect(await screen.findByRole('button', { name: 'Living room (2)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('ignores a room in the address that is not an id, instead of asking the API', async () => {
+    renderHome('/?room=nope');
+
+    await waitFor(() => expect(plantNames()).toHaveLength(6));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('only offers "All" when the rooms cannot be loaded, and still shows the plants', async () => {
+    server.use(http.get('/api/rooms', () => HttpResponse.json({}, { status: 500 })));
+    renderHome();
+
+    await waitFor(() => expect(plantNames()).toHaveLength(6));
+    expect(screen.getAllByRole('button', { name: /./ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'All' })).toBeVisible();
+  });
+});
+
+describe('HomePage search', () => {
+  it('filters by what is typed, keeps it in the address, and leaves the room counts alone', async () => {
+    renderHome();
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByRole('searchbox', { name: 'Search your plants' }), 'fig');
+
+    await waitFor(() => expect(plantNames()).toEqual(['Fig']));
+    expect(address()).toBe('?q=fig');
+    expect(screen.getByRole('button', { name: 'Living room (2)' })).toBeVisible();
+
+    await user.clear(screen.getByRole('searchbox'));
+
+    await waitFor(() => expect(plantNames()).toHaveLength(6));
+    expect(address()).toBe('');
+  });
+
+  it('starts with the search from the address filled in', async () => {
+    renderHome('/?q=pot');
+
+    expect(await screen.findByRole('searchbox')).toHaveValue('pot');
+    await waitFor(() => expect(plantNames()).toEqual(['Pothos']));
+  });
+
+  it('combines the room and the search, and a chip click keeps the search', async () => {
+    renderHome('/?q=pe');
+    const user = userEvent.setup();
+    await waitFor(() => expect(plantNames()).toEqual(['Pepper']));
+
+    await user.click(await screen.findByRole('button', { name: 'Kitchen (2)' }));
+
+    await waitFor(() => expect(address()).toBe(`?q=pe&room=${kitchen.id}`));
+    expect(screen.getByRole('searchbox')).toHaveValue('pe');
+    await waitFor(() => expect(plantNames()).toEqual(['Pepper']));
+  });
+
+  it('says nothing matches, and "Clear filters" brings everything back', async () => {
+    renderHome(`/?room=${kitchen.id}&q=monstera`);
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('No plants match.')).toBeVisible();
+    expect(screen.queryByText('Add your first plant')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => expect(plantNames()).toHaveLength(6));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(address()).toBe('');
   });
 });
