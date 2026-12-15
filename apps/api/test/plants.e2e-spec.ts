@@ -163,4 +163,84 @@ describe('Plants (e2e)', () => {
       await http().get('/api/plants/123').set('Cookie', ann.cookie).expect(400);
     });
   });
+
+  describe('POST /api/plants', () => {
+    it('rejects requests without a session', async () => {
+      await http().post('/api/plants').send({ nickname: 'Monty', speciesLabel: 'Monstera' }).expect(401);
+    });
+
+    it('creates a plant in one of your rooms', async () => {
+      const kitchen = await room(ann, 'Kitchen');
+
+      const res = await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({ nickname: ' Pothos ', speciesLabel: 'Golden pothos', roomId: kitchen.id })
+        .expect(201);
+
+      expect(res.body.plant).toMatchObject({
+        nickname: 'Pothos',
+        speciesLabel: 'Golden pothos',
+        roomId: kitchen.id,
+        photoUrl: null,
+      });
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: res.body.plant.id } });
+      expect(row.userId).toBe(ann.id);
+    });
+
+    it('creates a plant without a room', async () => {
+      const res = await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({ nickname: 'Zed', speciesLabel: 'ZZ plant' })
+        .expect(201);
+
+      expect(res.body.plant.roomId).toBeNull();
+    });
+
+    it('ignores photoUrl in the body', async () => {
+      const res = await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({ nickname: 'Zed', speciesLabel: 'ZZ plant', photoUrl: 'https://evil.example/x.png' })
+        .expect(201);
+
+      expect(res.body.plant.photoUrl).toBeNull();
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: res.body.plant.id } });
+      expect(row.photoUrl).toBeNull();
+    });
+
+    it('rejects invalid bodies with 400', async () => {
+      const post = (body: object) => http().post('/api/plants').set('Cookie', ann.cookie).send(body);
+
+      await post({}).expect(400);
+      await post({ nickname: '   ', speciesLabel: 'ZZ plant' }).expect(400);
+      await post({ nickname: 'Zed', speciesLabel: 'x'.repeat(61) }).expect(400);
+      await post({ nickname: 'Zed', speciesLabel: 'ZZ plant', roomId: 'not-a-uuid' }).expect(400);
+    });
+
+    it("returns 404 and creates nothing for another user's room", async () => {
+      const bobsRoom = await room(bob, 'Garage');
+
+      await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({ nickname: 'Monty', speciesLabel: 'Monstera', roomId: bobsRoom.id })
+        .expect(404);
+
+      expect(await testApp.prisma.plant.count()).toBe(0);
+    });
+
+    it('returns 404 for a room that does not exist', async () => {
+      await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({
+          nickname: 'Monty',
+          speciesLabel: 'Monstera',
+          roomId: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+        })
+        .expect(404);
+    });
+  });
 });
