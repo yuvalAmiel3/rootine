@@ -19,7 +19,7 @@ function Frame({ hero, children }: { hero: ReactNode; children: ReactNode }) {
         {hero}
         <BackButton className="absolute top-4 left-4" />
       </div>
-      <main className="grid gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <main className="grid grid-cols-1 gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
     </div>
@@ -84,11 +84,13 @@ export function PlantDetailPage() {
       ) : (
         <>
           <div className="grid gap-1">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
               {plant.data.speciesLabel}
             </span>
-            <h1 className="text-3xl font-semibold tracking-tight">{plant.data.nickname}</h1>
-            <p className="text-muted-foreground">
+            <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+              {plant.data.nickname}
+            </h1>
+            <p className="text-muted-foreground [overflow-wrap:anywhere]">
               {plant.data.roomId ? (roomName ?? '') : 'No room'}
             </p>
           </div>
