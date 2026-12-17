@@ -98,7 +98,7 @@ function LocationProbe() {
 }
 const address = () => screen.getByLabelText('address').textContent;
 const plantNames = () =>
-  screen.queryAllByRole('link').map((link) => link.querySelector('strong')?.textContent);
+  screen.queryAllByRole('listitem').map((card) => card.querySelector('strong')?.textContent);
 const renderHome = (route = '/') =>
   renderWithClient(
     <>
