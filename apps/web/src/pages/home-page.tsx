@@ -16,11 +16,6 @@ import { cn } from '@/lib/utils';
 
 const SEARCH_DELAY_MS = 300;
 
-const today = () =>
-  new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
-    new Date(),
-  );
-
 // The filters live in the address (/?room=<id>&q=fig): refresh keeps them, links share them.
 // Changing a filter replaces the history entry, so Back leaves Home instead of replaying filters.
 export function HomePage() {
@@ -79,11 +74,8 @@ export function HomePage() {
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="grid gap-1">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {today()}
-          </span>
           <h1 className="text-2xl font-semibold tracking-tight">Your plants</h1>
           <PlantsSummary />
         </div>
