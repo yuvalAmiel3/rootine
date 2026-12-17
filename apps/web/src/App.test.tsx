@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useNavigate } from 'react-router';
@@ -33,7 +33,15 @@ describe('App on load', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(pageTitle()).toHaveTextContent('Sign in');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+
+  it('on the first load of a session, the sign-in form is ready under the loading screen, which stays for a full cycle', async () => {
+    sessionStorage.clear();
+    renderWithClient(<App />);
+
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
   });
 
   it('greets the signed-in user by display name', async () => {
@@ -59,7 +67,7 @@ describe('App on load', () => {
     renderWithClient(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your session');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByLabelText('Email')).toBeVisible();
