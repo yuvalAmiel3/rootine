@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -78,12 +79,21 @@ export function HomePage() {
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-1">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {today()}
-        </span>
-        <h1 className="text-2xl font-semibold tracking-tight">Your plants</h1>
-        <PlantsSummary />
+      <div className="flex items-end justify-between gap-3">
+        <div className="grid gap-1">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {today()}
+          </span>
+          <h1 className="text-2xl font-semibold tracking-tight">Your plants</h1>
+          <PlantsSummary />
+        </div>
+        <Link
+          to="/plants/new"
+          aria-label="Add plant"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Plus className="size-6" aria-hidden="true" />
+        </Link>
       </div>
 
       <PlantSearch value={text} onChange={setText} />
