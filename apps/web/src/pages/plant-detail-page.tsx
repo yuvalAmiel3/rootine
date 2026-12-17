@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
@@ -9,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { usePlant, useRooms } from '@/lib/plants';
+import { cn } from '@/lib/utils';
 
 // No bottom nav here, like the prototype: the photo fills the top, a back arrow floats on its left
 // and the "..." menu on its right.
@@ -29,7 +31,8 @@ function Frame({
         <BackButton className="absolute top-4 left-4" />
         {action}
       </div>
-      <main className="grid grid-cols-1 gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      {/* The text sits on a rounded panel that overlaps the bottom of the photo. */}
+      <main className="relative -mt-6 grid grid-cols-1 gap-6 rounded-t-3xl bg-background px-6 pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.18)]">
         {children}
       </main>
     </div>
@@ -98,14 +101,20 @@ export function PlantDetailPage() {
         />
       }
     >
-      <div className="grid gap-1">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
+      <div className="grid gap-2">
+        <span className="text-xs font-semibold uppercase tracking-widest text-primary [overflow-wrap:anywhere]">
           {plant.data.speciesLabel}
         </span>
-        <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+        <h1 className="text-4xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">
           {plant.data.nickname}
         </h1>
-        <p className="text-muted-foreground [overflow-wrap:anywhere]">
+        <p
+          className={cn(
+            'mt-1 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium [overflow-wrap:anywhere]',
+            plant.data.roomId ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
           {plant.data.roomId ? (roomName ?? '') : 'No room'}
         </p>
       </div>
