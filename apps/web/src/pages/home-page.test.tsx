@@ -158,7 +158,8 @@ describe('HomePage room chips', () => {
     renderHome();
 
     await waitFor(() => expect(plantNames()).toHaveLength(6));
-    expect(screen.getAllByRole('button', { name: /./ })).toHaveLength(1);
+    // No room chips, just All and the way to add a room.
+    expect(screen.getAllByRole('button', { name: /./ }).map((b) => b.textContent)).toEqual(['All', '+ New room']);
     expect(screen.getByRole('button', { name: 'All' })).toBeVisible();
   });
 });
