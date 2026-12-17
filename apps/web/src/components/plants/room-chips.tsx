@@ -1,6 +1,7 @@
 import type { Room } from '@rootine/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { CreateRoom } from './create-room';
 
 function Chip({
   selected,
@@ -41,6 +42,7 @@ export function RoomChips({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [moreToSee, setMoreToSee] = useState(false);
+  const [addingRoom, setAddingRoom] = useState(false);
 
   const updateFade = () => {
     const el = scroller.current;
@@ -50,30 +52,42 @@ export function RoomChips({
   useEffect(updateFade, [rooms]);
 
   return (
-    <div className="relative -mx-5">
-      <div
-        ref={scroller}
-        onScroll={updateFade}
-        role="group"
-        aria-label="Filter plants by room"
-        className="flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <Chip selected={!selectedRoomId} onClick={() => onSelect(undefined)}>
-          All
-        </Chip>
-        {rooms.map((room) => (
-          <Chip key={room.id} selected={room.id === selectedRoomId} onClick={() => onSelect(room.id)}>
-            {room.name} ({room.plantCount})
+    <div className="grid gap-3">
+      <div className="relative -mx-5">
+        <div
+          ref={scroller}
+          onScroll={updateFade}
+          role="group"
+          aria-label="Filter plants by room"
+          className="flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <Chip selected={!selectedRoomId} onClick={() => onSelect(undefined)}>
+            All
           </Chip>
-        ))}
+          {rooms.map((room) => (
+            <Chip
+              key={room.id}
+              selected={room.id === selectedRoomId}
+              onClick={() => onSelect(room.id)}
+            >
+              {room.name} ({room.plantCount})
+            </Chip>
+          ))}
+          <Chip selected={addingRoom} onClick={() => setAddingRoom((open) => !open)}>
+            + New room
+          </Chip>
+        </div>
+        <div
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent transition-opacity',
+            moreToSee ? 'opacity-100' : 'opacity-0',
+          )}
+        />
       </div>
-      <div
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent transition-opacity',
-          moreToSee ? 'opacity-100' : 'opacity-0',
-        )}
-      />
+      {addingRoom && (
+        <CreateRoom onCancel={() => setAddingRoom(false)} onCreated={() => setAddingRoom(false)} />
+      )}
     </div>
   );
 }
