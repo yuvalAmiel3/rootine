@@ -75,5 +75,15 @@ export function useCreateRoom() {
 //    Look at queryClient.removeQueries({ queryKey }) and think about what to invalidate instead.
 //  - mutationFn receives the id you pass to mutate(id).
 export function useDeletePlant() {
-  return useMutation({ mutationFn: (id: string) => api.deletePlant(id) })
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.deletePlant(id),
+    onSuccess: (_data, id) => {
+      queryClient.removeQueries({ queryKey: plantKey(id) })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...plantsKey, 'list'] }),
+        queryClient.invalidateQueries({ queryKey: roomsKey }),
+      ])
+    },
+  })
 }

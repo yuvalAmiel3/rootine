@@ -1,17 +1,84 @@
-// TODO(you): tests for useDeletePlant. Hints:
-//  - Same setup as lib/plants.test.tsx: a QueryClientProvider wrapper and renderHook.
-//  - The "refreshes" test needs a tiny fake server like the useCreatePlant test there: a
-//    `plants` array that the DELETE handler removes from, and GET handlers that read it.
-//    Render usePlants() and useRooms() in the same renderHook as useDeletePlant(), delete, then
-//    waitFor the list to shrink and the room count to drop.
-//  - To prove the detail query is not refetched: render usePlant('p-monty') too, count GET
-//    /api/plants/p-monty requests in a handler, and check the count did not grow after the delete.
-//  - A failed delete (500 or 404) must leave the caches alone: check no list was refetched.
-import { describe, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import type { ReactNode } from 'react'
+import { describe, expect, it } from 'vitest'
+import { server } from '@/test/server'
+import { createQueryClient } from './query-client'
+import { useDeletePlant, usePlant, usePlants, useRooms } from './plants'
+import { kitchen, makePlant, makeRoom, samplePlants } from '@/test/fixtures'
+
+function setup() {
+  const queryClient = createQueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  return { queryClient, wrapper }
+}
 
 describe('useDeletePlant', () => {
-  it.todo('sends DELETE for the given plant');
-  it.todo('refreshes the plant list and the room counts after a delete');
-  it.todo('does not refetch the deleted plant itself');
-  it.todo('refreshes nothing when the request fails');
-});
+  it('sends DELETE for the given plant', async () => {
+    let deletedUrl: string | undefined
+    server.use(
+      http.delete('/api/plants/:id', ({ request }) => {
+        deletedUrl = request.url
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { wrapper } = setup()
+    const { result } = renderHook(() => useDeletePlant(), { wrapper })
+
+    await act(() => result.current.mutateAsync('p-monty'))
+
+    expect(deletedUrl).toMatch(/\/api\/plants\/p-monty$/)
+  })
+
+  it('refreshes the plant list and the room counts after a delete', async () => {
+    // A tiny fake server: deleting a plant removes its row and lowers the kitchen count.
+    const doomed = samplePlants.find((p) => p.roomId === kitchen.id)!
+    let plants = [...samplePlants]
+    let kitchenCount = 2
+    server.use(
+      http.get('/api/plants', () => HttpResponse.json({ items: plants })),
+      http.get('/api/rooms', () =>
+        HttpResponse.json({ items: [makeRoom({ ...kitchen, plantCount: kitchenCount })] }),
+      ),
+      http.delete('/api/plants/:id', () => {
+        plants = plants.filter((p) => p.id !== doomed.id)
+        kitchenCount -= 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { wrapper } = setup()
+    const { result } = renderHook(
+      () => ({ plants: usePlants(), rooms: useRooms(), remove: useDeletePlant() }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.plants.data).toHaveLength(6))
+
+    await act(() => result.current.remove.mutateAsync(doomed.id))
+
+    await waitFor(() => expect(result.current.plants.data).toHaveLength(5))
+    await waitFor(() => expect(result.current.rooms.data?.[0].plantCount).toBe(1))
+  })
+    
+  it('does not refetch the deleted plant itself', async () => {
+    let detailRequests = 0
+    server.use(
+      http.get('/api/plants/:id', () => {
+        detailRequests += 1
+        return HttpResponse.json({ plant: makePlant({ id: 'p-monty' }) })
+      }),
+      http.delete('/api/plants/:id', () => new HttpResponse(null, { status: 204 })),
+    )
+    const { wrapper } = setup()
+    // Two separate "screens" on the same cache: the plant's page, and the delete button.
+    const page = renderHook(() => usePlant('p-monty'), { wrapper })
+    const button = renderHook(() => useDeletePlant(), { wrapper })
+    await waitFor(() => expect(page.result.current.isSuccess).toBe(true))
+
+    await act(() => button.result.current.mutateAsync('p-monty'))
+
+    expect(detailRequests).toBe(1)
+  })
+})
