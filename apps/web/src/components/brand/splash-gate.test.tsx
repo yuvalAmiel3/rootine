@@ -75,23 +75,43 @@ describe('SplashGate', () => {
   });
 
   describe('on a later load in the same session', () => {
-    it('is skipped entirely when the check is already done', () => {
+    it('shows the still splash (leaf complete, no scan line) while the check runs', () => {
       sessionStorage.setItem(SEEN, '1');
-      render(gate(true));
+      render(gate(false));
 
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
-      expect(screen.getByText('The app')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveClass('splash-still');
+      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
     });
 
-    it('leaves as soon as the check is done, without waiting for a cycle', () => {
+    it('sweeps away as soon as the check is done, without waiting for a cycle', async () => {
       sessionStorage.setItem(SEEN, '1');
       const { rerender } = render(gate(false));
-      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
 
       rerender(gate(true));
 
       expect(screen.getByRole('status')).toHaveClass('splash-sweeping');
+      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
+        timeout: 2000,
+      });
     });
+
+    it('still runs the sweep once when the check was already done', async () => {
+      sessionStorage.setItem(SEEN, '1');
+      render(gate(true));
+
+      expect(screen.getByRole('status')).toHaveClass('splash-still', 'splash-sweeping');
+      expect(screen.getByText('The app')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
+        timeout: 2000,
+      });
+    });
+  });
+
+  it('only the first load of a session animates the sprout', () => {
+    sessionStorage.clear();
+    render(gate(false));
+
+    expect(screen.getByRole('status')).not.toHaveClass('splash-still');
   });
 
   describe('with reduced motion', () => {
