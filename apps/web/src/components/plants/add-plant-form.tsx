@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createPlantSchema, type Plant, type Room } from '@rootine/shared';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { TextField } from '@/components/auth/text-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,12 +31,14 @@ export function AddPlantForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<z.input<typeof addSchema>, unknown, z.output<typeof addSchema>>({
     resolver: zodResolver(addSchema),
     defaultValues: { nickname: '', speciesLabel: '', roomId: '' },
   });
+
+  const roomId = useWatch({ control, name: 'roomId' });
 
   return (
     <form
@@ -61,7 +63,7 @@ export function AddPlantForm({
       {/* Controlled, not registered: a room just created is selected before its option has rendered. */}
       <RoomSelect
         rooms={rooms}
-        value={watch('roomId')}
+        value={roomId}
         onChange={(event) => setValue('roomId', event.target.value)}
       />
       {addingRoom ? (
