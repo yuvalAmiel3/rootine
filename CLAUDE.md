@@ -30,6 +30,7 @@ Local checks must match .github/workflows/ci.yml, or CI fails on things they mis
   4. `pnpm lint`, `pnpm typecheck`, `pnpm test`
   5. `pnpm --filter @rootine/api run build`
   6. e2e (`test:e2e`) runs in CI; locally it needs Docker.
+- Never commit or push unless every check before it passed. Don't chain a commit or push after the checks with `;` or on separate lines: join them with `&&`, or read each exit code first. A failing check means fix first, then commit.
 - After ANY dependency change (add, remove, upgrade), run `pnpm install --frozen-lockfile` and check that it exits 0 before committing.
 - Never ignore "Ignored build scripts: <pkg>". It is a warning after `pnpm add` but an error (ERR_PNPM_IGNORED_BUILDS) in CI. Add the package to `allowBuilds` in pnpm-workspace.yaml (alphabetical order) in the same change, or ask me.
 - "The library loads" is not proof that the install works. Verify the install command itself.
