@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
+import { SplashScreen } from '@/components/brand/splash-screen';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
@@ -15,13 +16,7 @@ function Centered({ children }: { children: ReactNode }) {
 function Screen() {
   const me = useMe();
 
-  if (me.isPending) {
-    return (
-      <Centered>
-        <p className="text-muted-foreground">Loading…</p>
-      </Centered>
-    );
-  }
+  if (me.isPending) return <SplashScreen />;
 
   if (me.isError) {
     return (

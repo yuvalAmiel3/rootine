@@ -27,13 +27,13 @@ async function fillLogin() {
 }
 
 describe('App on load', () => {
-  it('shows a loading state, then the sign-in form when nobody is signed in', async () => {
+  it('shows the loading screen, then the sign-in form when nobody is signed in', async () => {
     renderWithClient(<App />);
 
-    expect(screen.getByText('Loading…')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(pageTitle()).toHaveTextContent('Sign in');
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('greets the signed-in user by display name', async () => {
@@ -59,6 +59,7 @@ describe('App on load', () => {
     renderWithClient(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your session');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByLabelText('Email')).toBeVisible();
