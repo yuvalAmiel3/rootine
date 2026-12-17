@@ -1,23 +1,33 @@
-import { Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
 import { DeletePlantDialog } from '@/components/plants/delete-plant-dialog';
-import { EditPlantForm } from '@/components/plants/edit-plant-form';
+import { EditPlantSheet } from '@/components/plants/edit-plant-sheet';
+import { PlantMenu } from '@/components/plants/plant-menu';
 import { PlantPhoto } from '@/components/plants/plant-photo';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { usePlant, useRooms } from '@/lib/plants';
 
-// No bottom nav here, like the prototype: the photo fills the top and a back arrow floats on it.
-function Frame({ hero, children }: { hero: ReactNode; children: ReactNode }) {
+// No bottom nav here, like the prototype: the photo fills the top, a back arrow floats on its left
+// and the "..." menu on its right.
+function Frame({
+  hero,
+  action,
+  children,
+}: {
+  hero: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="mx-auto min-h-screen w-full max-w-md">
       {/* The same centered column as Home; the photo spans that column's full width. */}
       <div className="relative">
         {hero}
         <BackButton className="absolute top-4 left-4" />
+        {action}
       </div>
       <main className="grid grid-cols-1 gap-6 px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {children}
@@ -78,39 +88,35 @@ export function PlantDetailPage() {
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
 
   return (
-    <Frame hero={<PlantPhoto plant={plant.data} className={heroClass} />}>
-      {editing && rooms.data ? (
-        <EditPlantForm plant={plant.data} rooms={rooms.data} onDone={() => setEditing(false)} />
-      ) : (
-        <>
-          <div className="grid gap-1">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
-              {plant.data.speciesLabel}
-            </span>
-            <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-              {plant.data.nickname}
-            </h1>
-            <p className="text-muted-foreground [overflow-wrap:anywhere]">
-              {plant.data.roomId ? (roomName ?? '') : 'No room'}
-            </p>
-          </div>
+    <Frame
+      hero={<PlantPhoto plant={plant.data} className={heroClass} />}
+      action={
+        <PlantMenu
+          className="absolute top-4 right-4"
+          onEdit={() => setEditing(true)}
+          onDelete={() => setConfirmingDelete(true)}
+        />
+      }
+    >
+      <div className="grid gap-1">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
+          {plant.data.speciesLabel}
+        </span>
+        <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+          {plant.data.nickname}
+        </h1>
+        <p className="text-muted-foreground [overflow-wrap:anywhere]">
+          {plant.data.roomId ? (roomName ?? '') : 'No room'}
+        </p>
+      </div>
 
-          {rooms.data && (
-            <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-              <Pencil aria-hidden="true" />
-              Edit plant
-            </Button>
-          )}
-          {/* Deleting is rare and permanent, so it is a quiet text button at the bottom. */}
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => setConfirmingDelete(true)}
-          >
-            Delete plant
-          </Button>
-        </>
+      {rooms.data && (
+        <EditPlantSheet
+          plant={plant.data}
+          rooms={rooms.data}
+          open={editing}
+          onOpenChange={setEditing}
+        />
       )}
       <DeletePlantDialog
         plant={plant.data}
