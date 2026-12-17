@@ -28,7 +28,8 @@ const prefersReducedMotion = () =>
 //    splash as soon as it is ready, so leaving only has to uncover it.
 //  - First load in a browser session: the splash always plays one full scan cycle (so the leaf is
 //    seen growing) and leaves at the end of a cycle, when the scan line is back at the top.
-//  - Later loads: no waiting. Leaves as soon as ready, and is skipped entirely if already ready.
+//  - Later loads: a short brand moment every time. The splash is still (leaf complete, no scan line)
+//    and sweeps away as soon as the check is done, even if it was already done.
 //  - A failed check leaves at once, so the error screen is not held back.
 //  - Reduced motion: no scan line, no minimum, and a short fade instead of the sweep.
 export function SplashGate({
@@ -42,9 +43,7 @@ export function SplashGate({
 }) {
   const [first] = useState(() => !wasSeen());
   const [reduced] = useState(prefersReducedMotion);
-  const [phase, setPhase] = useState<'showing' | 'leaving' | 'gone'>(() =>
-    !first && ready ? 'gone' : 'showing',
-  );
+  const [phase, setPhase] = useState<'showing' | 'leaving' | 'gone'>('showing');
 
   useEffect(() => {
     if (phase === 'showing') markSeen();
@@ -69,6 +68,7 @@ export function SplashGate({
       <div inert={covered && !leaving ? true : undefined}>{ready && children}</div>
       {covered && (
         <SplashScreen
+          still={!first}
           leaving={leaving ? (reduced ? 'fade' : 'sweep') : undefined}
           onCycleEnd={() => {
             if (phase === 'showing' && ready) setPhase('leaving');

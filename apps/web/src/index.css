@@ -246,8 +246,19 @@
     top: 100%;
   }
 }
-.splash-sweeping .splash-scan {
+.splash-sweeping .splash-scan,
+.splash-still .splash-scan {
   display: none;
+}
+/* Every load after the first: the sprout is already complete. */
+.splash-still .splash-stem {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+.splash-still .splash-new-leaf {
+  animation: none;
+  transform: none;
+  opacity: 1;
 }
 .splash-fading {
   animation: splash-fade 0.2s linear forwards;

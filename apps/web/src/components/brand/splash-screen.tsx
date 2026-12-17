@@ -1,14 +1,19 @@
+import { cn } from '@/lib/utils';
+
 // The full-screen loading state while the session check runs: a viewfinder with a scan line
 // sweeping over a sprout whose new leaf grows. Styles and keyframes are in index.css (.splash-*).
 // `SplashGate` decides when it shows and leaves; this is only the picture.
 //  - onCycleEnd: the scan line is back at the top (one full cycle done).
+//  - still: the leaf is complete and there is no scan line (every load after the first).
 //  - leaving: "sweep" (a line wipes the screen downward) or "fade" (reduced motion).
 //  - onLeft: the leaving animation finished.
 export function SplashScreen({
+  still,
   leaving,
   onCycleEnd,
   onLeft,
 }: {
+  still?: boolean;
   leaving?: 'sweep' | 'fade';
   onCycleEnd?: () => void;
   onLeft?: () => void;
@@ -16,7 +21,12 @@ export function SplashScreen({
   return (
     <div
       role="status"
-      className={`splash ${leaving === 'sweep' ? 'splash-sweeping' : leaving === 'fade' ? 'splash-fading' : ''}`}
+      className={cn(
+        'splash',
+        still && 'splash-still',
+        leaving === 'sweep' && 'splash-sweeping',
+        leaving === 'fade' && 'splash-fading',
+      )}
       onAnimationEnd={(event) => {
         if (leaving && event.target === event.currentTarget) onLeft?.();
       }}
