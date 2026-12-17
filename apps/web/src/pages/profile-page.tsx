@@ -14,8 +14,14 @@ export function ProfilePage({ user }: { user: User }) {
       >
         <ArrowLeft className="size-5" aria-hidden="true" />
       </Link>
-      <main>
+      <main className="grid gap-8">
         <SignedIn user={user} />
+        <Link
+          to="/credits"
+          className="w-fit text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Photo credits
+        </Link>
       </main>
     </div>
   );
