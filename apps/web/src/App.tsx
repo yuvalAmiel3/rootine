@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
-import { SplashScreen } from '@/components/brand/splash-screen';
+import { SplashGate } from '@/components/brand/splash-gate';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
@@ -13,11 +13,7 @@ function Centered({ children }: { children: ReactNode }) {
   );
 }
 
-function Screen() {
-  const me = useMe();
-
-  if (me.isPending) return <SplashScreen />;
-
+function Screen({ me }: { me: ReturnType<typeof useMe> }) {
   if (me.isError) {
     return (
       <Centered>
@@ -43,8 +39,15 @@ function Screen() {
   );
 }
 
+// The session check runs behind the loading screen; the app is rendered under it once it is done.
 function App() {
-  return <Screen />;
+  const me = useMe();
+
+  return (
+    <SplashGate ready={!me.isPending} failed={me.isError}>
+      <Screen me={me} />
+    </SplashGate>
+  );
 }
 
 export default App;

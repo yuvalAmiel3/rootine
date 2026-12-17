@@ -1,8 +1,26 @@
 // The full-screen loading state while the session check runs: a viewfinder with a scan line
 // sweeping over a sprout whose new leaf grows. Styles and keyframes are in index.css (.splash-*).
-export function SplashScreen() {
+// `SplashGate` decides when it shows and leaves; this is only the picture.
+//  - onCycleEnd: the scan line is back at the top (one full cycle done).
+//  - leaving: "sweep" (a line wipes the screen downward) or "fade" (reduced motion).
+//  - onLeft: the leaving animation finished.
+export function SplashScreen({
+  leaving,
+  onCycleEnd,
+  onLeft,
+}: {
+  leaving?: 'sweep' | 'fade';
+  onCycleEnd?: () => void;
+  onLeft?: () => void;
+}) {
   return (
-    <div role="status" className="splash">
+    <div
+      role="status"
+      className={`splash ${leaving === 'sweep' ? 'splash-sweeping' : leaving === 'fade' ? 'splash-fading' : ''}`}
+      onAnimationEnd={(event) => {
+        if (leaving && event.target === event.currentTarget) onLeft?.();
+      }}
+    >
       <span className="sr-only">Loading Rootine</span>
       <div className="splash-vf" aria-hidden="true">
         <div
@@ -55,7 +73,7 @@ export function SplashScreen() {
             <path d="M24 18Q24.8 11 25 4" strokeWidth="1.4" />
           </g>
         </svg>
-        <div className="splash-scan" />
+        <div className="splash-scan" onAnimationIteration={onCycleEnd} />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} aria-hidden="true">
         <div className="splash-dot" />
@@ -63,6 +81,7 @@ export function SplashScreen() {
           Rootine
         </div>
       </div>
+      {leaving === 'sweep' && <div className="splash-sweep-line" aria-hidden="true" />}
     </div>
   );
 }
