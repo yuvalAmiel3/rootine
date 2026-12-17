@@ -4,11 +4,11 @@ Rootine is a plant-care app. Photograph a plant, learn what it is and how it's d
 
 ## Screenshots
 
-<!-- Add images here, for example: ![Home](screenshots/home.png) -->
+Phone width, signed in as the demo account.
 
-| Home | Plant | Add a plant |
-| --- | --- | --- |
-| _screenshot coming_ | _screenshot coming_ | _screenshot coming_ |
+| Loading | Home | Plant | Add a plant |
+| --- | --- | --- | --- |
+| <img src="screenshots/loading.png" alt="The loading screen: a scan line sweeping over a sprout" width="200"> | <img src="screenshots/home.jpg" alt="Home: plant grid, search and room chips" width="200"> | <img src="screenshots/plant.jpg" alt="A plant page with its photo, species, name and room" width="200"> | <img src="screenshots/add-plant.png" alt="The add-plant form" width="200"> |
 
 ## Features
 
