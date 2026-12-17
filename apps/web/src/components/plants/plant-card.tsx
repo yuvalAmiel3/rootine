@@ -10,7 +10,7 @@ export function PlantCard({ plant, roomName }: { plant: Plant; roomName?: string
     >
       <PlantPhoto
         plant={plant}
-        className="aspect-square w-full rounded-2xl shadow-sm ring-1 ring-black/5 transition-transform duration-200 group-active:scale-[0.98] motion-reduce:transition-none"
+        className="aspect-square w-full rounded-2xl shadow-sm ring-1 ring-black/5 transition-shadow duration-150 group-active:shadow-none"
       />
       <span className="grid gap-0.5 px-1">
         <strong className="truncate text-base leading-snug font-semibold tracking-tight">
