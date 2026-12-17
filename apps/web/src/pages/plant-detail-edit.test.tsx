@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -37,9 +37,50 @@ function fakePlantServer() {
 
 const openEdit = async () => {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Edit plant' }));
+  await user.click(await screen.findByRole('button', { name: 'Plant options' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Edit plant' }));
   return user;
 };
+
+describe('the plant menu and the edit sheet', () => {
+  it('keeps Edit and Delete out of the page until the "..." menu is opened', async () => {
+    fakePlantServer();
+    renderDetail();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Plant options' }));
+
+    expect(screen.queryByRole('button', { name: /edit plant|delete plant/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Edit plant' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Delete plant' })).toBeVisible();
+  });
+
+  it('opens Edit as a sheet with the form, and Cancel closes it', async () => {
+    fakePlantServer();
+    renderDetail();
+    const user = await openEdit();
+
+    const sheet = await screen.findByRole('dialog', { name: 'Edit Monty' });
+    expect(sheet).toContainElement(screen.getByLabelText('Nickname'));
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('closes the sheet with Escape, and reopens it with the saved values, not the discarded ones', async () => {
+    fakePlantServer();
+    renderDetail();
+    const user = await openEdit();
+    await user.type(screen.getByLabelText('Nickname'), ' junior');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Plant options' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit plant' }));
+    expect(await screen.findByLabelText('Nickname')).toHaveValue('Monty');
+  });
+});
 
 describe('editing a plant', () => {
   it('saves a new nickname and room, then shows them', async () => {
@@ -82,7 +123,7 @@ describe('editing a plant', () => {
     await user.clear(screen.getByLabelText('Nickname'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/nickname/i, { selector: 'p' })).toBeVisible();
+    expect(await screen.findByText('Enter a nickname')).toBeVisible();
     expect(bodies).toEqual([]);
   });
 

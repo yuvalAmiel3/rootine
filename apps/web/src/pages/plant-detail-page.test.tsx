@@ -82,7 +82,8 @@ describe('PlantDetailPage', () => {
 describe('PlantDetailPage delete', () => {
   const openConfirm = async () => {
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Delete plant' }));
+    await user.click(await screen.findByRole('button', { name: 'Plant options' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete plant' }));
     return { user, dialog: await screen.findByRole('dialog', { name: 'Delete Monty?' }) };
   };
 
