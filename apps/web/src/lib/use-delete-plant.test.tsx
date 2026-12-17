@@ -81,4 +81,43 @@ describe('useDeletePlant', () => {
 
     expect(detailRequests).toBe(1)
   })
+
+  it('refreshes nothing when the request fails', async () => {
+    let listRequests = 0
+    let roomRequests = 0
+    server.use(
+      http.get('/api/plants', () => {
+        listRequests += 1
+        return HttpResponse.json({ items: samplePlants })
+      }),
+      http.get('/api/rooms', () => {
+        roomRequests += 1
+        return HttpResponse.json({ items: [kitchen] })
+      }),
+      http.get('/api/plants/:id', () => HttpResponse.json({ plant: makePlant({ id: 'p-monty' }) })),
+      http.delete('/api/plants/:id', () => HttpResponse.json({ message: 'boom' }, { status: 500 })),
+    )
+    const { wrapper } = setup()
+    const { result } = renderHook(
+      () => ({
+        plants: usePlants(),
+        rooms: useRooms(),
+        plant: usePlant('p-monty'),
+        remove: useDeletePlant(),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.plant.isSuccess).toBe(true))
+    await waitFor(() => expect(result.current.plants.isSuccess).toBe(true))
+    await waitFor(() => expect(result.current.rooms.isSuccess).toBe(true))
+
+    await act(async () => {
+      await expect(result.current.remove.mutateAsync('p-monty')).rejects.toThrow()
+    })
+
+    // The plant still exists, so nothing was refetched and its own page data is still cached.
+    expect(listRequests).toBe(1)
+    expect(roomRequests).toBe(1)
+    expect(result.current.plant.data?.id).toBe('p-monty')
+  })
 })
