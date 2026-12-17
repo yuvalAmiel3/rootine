@@ -78,7 +78,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="flex items-end justify-between gap-3">
         <div className="grid gap-1">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -52,7 +52,9 @@ export function RoomChips({
   useEffect(updateFade, [rooms]);
 
   return (
-    <div className="grid gap-3">
+    // grid-cols-1 (= minmax(0, 1fr)), not the default auto column: an auto column grows to the
+    // no-wrap chips and stretches the whole page; this way the row scrolls instead.
+    <div className="grid grid-cols-1 gap-3">
       <div className="relative -mx-5">
         <div
           ref={scroller}
