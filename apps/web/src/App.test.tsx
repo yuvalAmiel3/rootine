@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { testUser } from '@/test/handlers';
 import { renderWithClient } from '@/test/render';
@@ -9,6 +10,12 @@ import App from './App';
 
 const signedInAs = (user: typeof testUser) =>
   server.use(http.get('/api/auth/me', () => HttpResponse.json({ user })));
+
+// Stands in for the browser's Back button.
+function BackButton() {
+  const navigate = useNavigate();
+  return <button onClick={() => void navigate(-1)}>Browser back</button>;
+}
 
 const pageTitle = () => screen.getByRole('heading', { level: 1 });
 
@@ -20,18 +27,26 @@ async function fillLogin() {
 }
 
 describe('App on load', () => {
-  it('shows a loading state, then the sign-in form when nobody is signed in', async () => {
+  it('shows the loading screen, then the sign-in form when nobody is signed in', async () => {
     renderWithClient(<App />);
 
-    expect(screen.getByText('Loading…')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(pageTitle()).toHaveTextContent('Sign in');
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+
+  it('on the first load of a session, the sign-in form is ready under the loading screen, which stays for a full cycle', async () => {
+    sessionStorage.clear();
+    renderWithClient(<App />);
+
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
   });
 
   it('greets the signed-in user by display name', async () => {
     signedInAs(testUser);
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     expect(await screen.findByText('Hello, Ada')).toBeVisible();
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
@@ -40,7 +55,7 @@ describe('App on load', () => {
 
   it('falls back to the email when there is no display name', async () => {
     signedInAs({ ...testUser, displayName: null });
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     expect(await screen.findByText('Hello, ada@example.com')).toBeVisible();
   });
@@ -52,6 +67,7 @@ describe('App on load', () => {
     renderWithClient(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your session');
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByLabelText('Email')).toBeVisible();
@@ -60,12 +76,12 @@ describe('App on load', () => {
 });
 
 describe('App signing in', () => {
-  it('switches to the greeting after login', async () => {
+  it('shows the home screen after login', async () => {
     renderWithClient(<App />);
 
     await fillLogin();
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
 
@@ -82,7 +98,7 @@ describe('App signing in', () => {
     expect(screen.queryByLabelText('Name (optional)')).not.toBeInTheDocument();
   });
 
-  it('registers and switches to the greeting', async () => {
+  it('registers and shows the home screen', async () => {
     renderWithClient(<App />);
     const user = userEvent.setup();
 
@@ -91,7 +107,7 @@ describe('App signing in', () => {
     await user.type(screen.getByLabelText('Password'), 'secret-password');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it('shows the login error and stays on the form', async () => {
@@ -111,7 +127,7 @@ describe('App signing in', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it.each([404, 503])('says the demo is unavailable on a %i', async (status) => {
@@ -129,7 +145,7 @@ describe('App signing in', () => {
 describe('App signing out', () => {
   it('returns to the sign-in form after logout', async () => {
     signedInAs(testUser);
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
@@ -140,11 +156,37 @@ describe('App signing out', () => {
   it('stays signed in and says so when logout fails', async () => {
     signedInAs(testUser);
     server.use(http.post('/api/auth/logout', () => HttpResponse.error()));
-    renderWithClient(<App />);
+    renderWithClient(<App />, { route: '/profile' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(screen.getByText('Hello, Ada')).toBeVisible();
   });
+  it('goes back to the home screen after logout, so the next login does not land on /profile', async () => {
+    signedInAs(testUser);
+    renderWithClient(
+      <>
+        <App />
+        <BackButton />
+      </>,
+    );
+    const user = userEvent.setup();
+
+    // Home -> profile (a normal navigation, so Back would lead to home), then log out.
+    await user.click(await screen.findByRole('link', { name: 'Open profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+
+    // Sign in again: the address was reset, so the user lands on home, not on the profile.
+    await fillLogin();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+
+    // And Back does not return to the profile: the logout replaced that history entry.
+    await user.click(screen.getByRole('button', { name: 'Browser back' }));
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+  });
+
 });

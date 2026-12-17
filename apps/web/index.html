@@ -3,11 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Same green as --primary in src/index.css (#2f6b48). Written out here because HTML and
+         the manifest cannot read CSS variables. -->
+    <meta name="theme-color" content="#2f6b48" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rootine</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Green until the app starts, so opening it never flashes white. React replaces it. -->
+    <div id="root"><div style="position: fixed; inset: 0; background: #2f6b48"></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

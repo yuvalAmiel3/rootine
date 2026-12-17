@@ -18,7 +18,7 @@ describe('Demo plants seed (e2e)', () => {
     await testApp.resetDb();
   });
 
-  it('gives the demo user 3 rooms and 6 plants in the right rooms, without photos', async () => {
+  it('gives the demo user 3 rooms and 6 plants in the right rooms, with their photos', async () => {
     const demo = await upsertDemoUser(testApp.prisma);
 
     await upsertDemoPlants(testApp.prisma, demo.id);
@@ -42,7 +42,37 @@ describe('Demo plants seed (e2e)', () => {
       ['Sansa', 'Snake plant', 'Bedroom'],
       ['Zed', 'ZZ plant', 'Bedroom'],
     ]);
-    expect(plants.every((p) => p.photoUrl === null)).toBe(true);
+    expect(plants.every((p) => p.photoUrl?.startsWith('/demo/') && p.photoUrl.endsWith('.jpg'))).toBe(true);
+  });
+
+  it('adds the photo to demo plants that already exist without one', async () => {
+    const demo = await upsertDemoUser(testApp.prisma);
+    await upsertDemoPlants(testApp.prisma, demo.id);
+    await testApp.prisma.plant.updateMany({ where: { userId: demo.id }, data: { photoUrl: null } });
+
+    await upsertDemoPlants(testApp.prisma, demo.id);
+
+    const monty = await testApp.prisma.plant.findFirstOrThrow({
+      where: { userId: demo.id, nickname: 'Monty' },
+    });
+    expect(monty.photoUrl).toBe('/demo/monstera.jpg');
+    expect(await testApp.prisma.plant.count()).toBe(6);
+  });
+
+  it('never replaces a photo that is not a demo photo', async () => {
+    const demo = await upsertDemoUser(testApp.prisma);
+    await upsertDemoPlants(testApp.prisma, demo.id);
+    await testApp.prisma.plant.updateMany({
+      where: { userId: demo.id, nickname: 'Monty' },
+      data: { photoUrl: 'https://example.com/mine.jpg' },
+    });
+
+    await upsertDemoPlants(testApp.prisma, demo.id);
+
+    const monty = await testApp.prisma.plant.findFirstOrThrow({
+      where: { userId: demo.id, nickname: 'Monty' },
+    });
+    expect(monty.photoUrl).toBe('https://example.com/mine.jpg');
   });
 
   it('is idempotent: running it twice creates no duplicates', async () => {
