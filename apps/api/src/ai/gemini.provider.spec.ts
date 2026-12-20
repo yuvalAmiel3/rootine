@@ -18,9 +18,11 @@ function providerReturning(answer: () => unknown) {
 const answerWith = (text: string | undefined, extra: object = {}) => () => ({ text, ...extra });
 
 describe('GeminiProvider', () => {
+  let errorLog: jest.SpyInstance;
+
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -88,7 +90,7 @@ describe('GeminiProvider', () => {
 
     it('logs a refused key or request as an error, not just a warning', async () => {
       await failing(apiError(400)).generateStructured(request).catch(() => undefined);
-      expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('GEMINI_API_KEY'));
+      expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('GEMINI_API_KEY'));
     });
   });
 });

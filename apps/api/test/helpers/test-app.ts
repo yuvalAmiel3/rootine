@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import request from 'supertest';
+import { LLM_PROVIDER, type LlmProvider } from '../../src/ai/llm-provider';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.config';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -33,8 +34,12 @@ export interface TestApp {
  * Starts a throwaway Postgres, applies the migrations and boots the real app
  * (same configureApp as main.ts). `env` overrides process.env for this app only,
  * e.g. { LOGIN_THROTTLE_LIMIT: '2' }; the previous values are restored on close().
+ * `llm` replaces the language-model provider, so tests never call a real model.
  */
-export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+export async function createTestApp(
+  env: Record<string, string> = {},
+  options: { llm?: LlmProvider } = {},
+): Promise<TestApp> {
   const container = await new PostgreSqlContainer('postgres:18-alpine').start();
 
   // APP_ORIGIN is pinned so tests don't depend on a developer's local environment.
@@ -51,7 +56,9 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     stdio: 'inherit',
   });
 
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (options.llm) builder.overrideProvider(LLM_PROVIDER).useValue(options.llm);
+  const moduleFixture = await builder.compile();
   const app = moduleFixture.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
