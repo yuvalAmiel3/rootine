@@ -36,6 +36,7 @@ const envSchema = z.object({
   // account is limited per session per minute instead, plus one daily cap for all demo sessions.
   IDENTIFY_PER_MINUTE: positiveInt(3),
   IDENTIFY_PER_DAY: positiveInt(20),
+  IDENTIFY_DEMO_SESSION_DAILY: positiveInt(5),
   IDENTIFY_DEMO_DAILY_CAP: positiveInt(30),
 });
 

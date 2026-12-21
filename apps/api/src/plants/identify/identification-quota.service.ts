@@ -5,8 +5,8 @@ import type { AuthenticatedSession } from '../../auth/session.service';
 import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 
-/** Which limit was hit: the per-minute one, the per-user day, or the day shared by all demo sessions. */
-export type QuotaScope = 'minute' | 'day' | 'demo-day';
+/** Which limit was hit: per minute, per user per day, per demo session per day, or the day shared by all demo sessions. */
+export type QuotaScope = 'minute' | 'day' | 'demo-session-day' | 'demo-day';
 
 export class QuotaExceededError extends Error {
   override name = 'QuotaExceededError';
@@ -34,8 +34,10 @@ interface Limit {
  *
  *  - Signed-in user: IDENTIFY_PER_MINUTE and IDENTIFY_PER_DAY, counted by user id.
  *  - The demo account is one shared user, so counting by user would let one visitor lock everyone
- *    out. Its per-minute limit is counted per session instead, and one daily cap
- *    (IDENTIFY_DEMO_DAILY_CAP) covers all demo sessions together: the cost safety net.
+ *    out. Its limits are counted per session instead (per minute, and IDENTIFY_DEMO_SESSION_DAILY
+ *    per day; a visitor can bypass that by logging in again, but a casual one cannot use up the
+ *    shared cap), and one daily cap (IDENTIFY_DEMO_DAILY_CAP) covers all demo sessions together:
+ *    the cost safety net.
  */
 @Injectable()
 export class IdentificationQuotaService {
@@ -53,6 +55,7 @@ export class IdentificationQuotaService {
     const limits: Limit[] = isDemo
       ? [
           { scope: 'minute', limit: this.env.IDENTIFY_PER_MINUTE, windowMs: MINUTE_MS, where: { sessionId } },
+          { scope: 'demo-session-day', limit: this.env.IDENTIFY_DEMO_SESSION_DAILY, windowMs: DAY_MS, where: { sessionId } },
           { scope: 'demo-day', limit: this.env.IDENTIFY_DEMO_DAILY_CAP, windowMs: DAY_MS, where: { user: { email: DEMO_USER_EMAIL } } },
         ]
       : [

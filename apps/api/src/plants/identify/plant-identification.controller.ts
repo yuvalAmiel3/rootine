@@ -31,6 +31,7 @@ export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 const QUOTA_MESSAGES: Record<QuotaScope, string> = {
   minute: 'You are identifying plants too fast. Try again in a minute.',
   day: "You've reached today's identification limit. Try again tomorrow, or type the species yourself.",
+  'demo-session-day': "You've used your demo identifications for today. Sign up to keep identifying, or type the species yourself.",
   'demo-day': "The demo's daily identification limit has been reached. Try again later, or type the species yourself.",
 };
 const UNAVAILABLE = 'Plant identification is not available right now. Try again later, or type the species yourself.';
