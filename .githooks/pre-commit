@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stops a commit that adds a secret. Install once per clone:  git config core.hooksPath .githooks
+# The same rules run in CI (.github/workflows/ci.yml, job "secrets"), but CI only sees a commit after
+# it was pushed, and a pushed secret has to be rotated.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so this commit was NOT scanned for secrets." >&2
+  echo "            Install it (releases: https://github.com/gitleaks/gitleaks/releases). CI scans it anyway." >&2
+  exit 0
+fi
+exec gitleaks git --staged --no-banner --redact --config "$(git rev-parse --show-toplevel)/.gitleaks.toml"

@@ -33,6 +33,16 @@ pnpm --filter @rootine/api run build
 pnpm --filter @rootine/api run seed       # idempotent, safe to repeat
 ```
 
+### Secret scanning
+
+CI scans every commit of a pull request with [gitleaks](https://github.com/gitleaks/gitleaks) (rules in `.gitleaks.toml`). To stop a secret before it is committed, install gitleaks once and enable the repo's hook:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Without gitleaks installed the hook only prints a warning; CI still scans the commit.
+
 ## Checks
 
 ```sh

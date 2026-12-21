@@ -21,6 +21,22 @@ const envSchema = z.object({
   // Login attempts per minute per IP.
   LOGIN_THROTTLE_LIMIT: positiveInt(5),
   DEMO_LOGIN_ENABLED: envBoolean,
+
+  // Plant identification (Gemini). Without a key the endpoint answers 503 "not available".
+  // An empty value (`GEMINI_API_KEY=` in .env) counts as unset.
+  GEMINI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
+  // How long to wait for Gemini before giving up (the endpoint then answers 504).
+  IDENTIFY_TIMEOUT_MS: positiveInt(20_000),
+  // Rolling windows: calls per minute and per 24 hours for each signed-in user. The shared demo
+  // account is limited per session per minute instead, plus one daily cap for all demo sessions.
+  IDENTIFY_PER_MINUTE: positiveInt(3),
+  IDENTIFY_PER_DAY: positiveInt(20),
+  IDENTIFY_DEMO_DAILY_CAP: positiveInt(30),
 });
 
 export type Env = z.infer<typeof envSchema>;
