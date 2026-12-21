@@ -26,8 +26,9 @@ function Tab({ to, end, icon, children }: { to: string; end?: boolean; icon: Rea
   );
 }
 
-// A floating pill: Home | Check (the round button in the middle) | Ask. Only Home does
-// anything yet. Cards scroll underneath, so the pill is translucent and blurred. It sits a
+// A floating pill: Home | Identify (the round button in the middle) | Ask. The round button opens
+// Add plant and asks it to open the photo picker right away (see IdentifyFromPhoto, autoStart).
+// Ask does nothing yet. Cards scroll underneath, so the pill is translucent and blurred. It sits a
 // little above the bottom edge, and above the home indicator on phones that have one.
 export function BottomNav() {
   return (
@@ -40,8 +41,9 @@ export function BottomNav() {
           Home
         </Tab>
         <NavLink
-          to="/check"
-          aria-label="Check a plant"
+          to="/plants/new"
+          state={{ identify: true }}
+          aria-label="Identify a plant from a photo"
           className="-mt-6 flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-4 ring-background/80 outline-none focus-visible:ring-ring aria-[current=page]:ring-primary/30"
         >
           <ScanLine className="size-6" aria-hidden="true" />

@@ -21,9 +21,11 @@ const addSchema = z.object({
 // can be created right here and is selected as soon as it exists.
 export function AddPlantForm({
   rooms,
+  identifyAtStart = false,
   onCreated,
 }: {
   rooms: Room[];
+  identifyAtStart?: boolean;
   onCreated: (plant: Plant) => void;
 }) {
   const create = useCreatePlant();
@@ -54,7 +56,10 @@ export function AddPlantForm({
           <AlertDescription>Could not add the plant. Please try again.</AlertDescription>
         </Alert>
       )}
-      <IdentifyFromPhoto onPick={(species) => setValue('speciesLabel', species, { shouldValidate: true })} />
+      <IdentifyFromPhoto
+        autoStart={identifyAtStart}
+        onPick={(species) => setValue('speciesLabel', species, { shouldValidate: true })}
+      />
       <TextField label="Nickname" error={errors.nickname?.message} {...register('nickname')} />
       <TextField
         label="Species"

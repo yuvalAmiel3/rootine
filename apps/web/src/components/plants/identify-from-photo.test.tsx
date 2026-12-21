@@ -90,6 +90,38 @@ describe('IdentifyFromPhoto', () => {
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeInTheDocument();
   });
 
+  it('keeps a small thumbnail of the photo next to the answer, so it is clear what it refers to', async () => {
+    answer({ isPlant: true, candidates: [monstera], note: null });
+    await choosePhoto();
+
+    await screen.findByRole('group', { name: 'Possible matches' });
+
+    expect(screen.getByAltText('Your photo')).toHaveAttribute('src', 'blob:preview');
+  });
+
+  it('shows the thumbnail with a "not a plant" answer too', async () => {
+    answer({ isPlant: false, candidates: [], note: 'A table.' });
+    await choosePhoto();
+    await screen.findByText(/does not look like a plant/);
+    expect(screen.getByAltText('Your photo')).toBeInTheDocument();
+  });
+
+  it('with autoStart it tries to open the photo picker and focuses the button as a fallback', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    render(<IdentifyFromPhoto onPick={vi.fn()} autoStart />);
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Identify from photo' })).toHaveFocus();
+    click.mockRestore();
+  });
+
+  it('without autoStart it leaves the picker closed', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
   it('"None of these" closes the list without picking anything', async () => {
     answer({ isPlant: true, candidates: [monstera], note: null });
     const { user, onPick } = await choosePhoto();

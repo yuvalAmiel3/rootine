@@ -11,7 +11,7 @@ import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
 type State =
   | { status: 'idle' }
   | { status: 'working'; preview: string }
-  | { status: 'done'; result: IdentificationResult }
+  | { status: 'done'; result: IdentificationResult; preview: string }
   | { status: 'error'; message: string };
 
 const TYPE_IT = 'or type the species yourself.';
@@ -26,15 +26,32 @@ function errorMessage(error: unknown): string {
 // "Identify from photo" for the add-plant form. The photo is shrunk in the browser, sent to the API
 // and shown with the splash's scan animation while the model works. Up to 3 candidates come back;
 // choosing one calls onPick with its name, which only pre-fills the Species field. Nothing is saved.
-export function IdentifyFromPhoto({ onPick }: { onPick: (species: string) => void }) {
+//
+// autoStart (the bottom nav's round button): try to open the photo picker as soon as the panel
+// shows. Browsers only allow that shortly after a tap, so it can be refused (slow connection, some
+// mobile browsers). Then nothing opens, and the "Identify from photo" button has focus: one more
+// tap or Enter does it.
+export function IdentifyFromPhoto({
+  onPick,
+  autoStart = false,
+}: {
+  onPick: (species: string) => void;
+  autoStart?: boolean;
+}) {
   const [state, setState] = useState<State>({ status: 'idle' });
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
-  const preview = state.status === 'working' ? state.preview : null;
+  const preview = state.status === 'working' || state.status === 'done' ? state.preview : null;
+  const button = useRef<HTMLButtonElement>(null);
 
   // Frees the preview image when it is replaced or the panel goes away.
   useEffect(() => (preview ? () => URL.revokeObjectURL(preview) : undefined), [preview]);
   useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    if (!autoStart) return;
+    button.current?.focus();
+    input.current?.click();
+  }, [autoStart]);
 
   async function start(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -47,9 +64,10 @@ export function IdentifyFromPhoto({ onPick }: { onPick: (species: string) => voi
     try {
       const photo = await resizeImage(file);
       if (controller.signal.aborted) return;
-      setState({ status: 'working', preview: URL.createObjectURL(photo) });
+      const preview = URL.createObjectURL(photo);
+      setState({ status: 'working', preview });
       const result = await identifyPlant(photo, controller.signal);
-      if (!controller.signal.aborted) setState({ status: 'done', result });
+      if (!controller.signal.aborted) setState({ status: 'done', result, preview });
     } catch (error) {
       if (!controller.signal.aborted) setState({ status: 'error', message: errorMessage(error) });
     }
@@ -91,7 +109,7 @@ export function IdentifyFromPhoto({ onPick }: { onPick: (species: string) => voi
         </div>
       ) : (
         <>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+          <Button ref={button} type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
             Identify from photo
           </Button>
           <p className="text-sm text-muted-foreground">The photo is sent to Google Gemini to identify it.</p>
@@ -103,7 +121,15 @@ export function IdentifyFromPhoto({ onPick }: { onPick: (species: string) => voi
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
-      {state.status === 'done' && <Result result={state.result} onPick={pick} onDismiss={() => setState({ status: 'idle' })} />}
+      {state.status === 'done' && (
+        <div className="flex items-start gap-3">
+          {/* What the suggestions refer to. */}
+          <img src={state.preview} alt="Your photo" className="size-16 shrink-0 rounded-md object-cover" />
+          <div className="min-w-0 flex-1">
+            <Result result={state.result} onPick={pick} onDismiss={() => setState({ status: 'idle' })} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
