@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useCreatePlant } from '@/lib/plants';
 import { CreateRoom } from './create-room';
+import { IdentifyFromPhoto } from './identify-from-photo';
 import { RoomSelect } from './room-select';
 
 const addSchema = z.object({
@@ -53,6 +54,7 @@ export function AddPlantForm({
           <AlertDescription>Could not add the plant. Please try again.</AlertDescription>
         </Alert>
       )}
+      <IdentifyFromPhoto onPick={(species) => setValue('speciesLabel', species, { shouldValidate: true })} />
       <TextField label="Nickname" error={errors.nickname?.message} {...register('nickname')} />
       <TextField
         label="Species"
