@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
 import { AddPlantForm } from '@/components/plants/add-plant-form';
 import { useRooms } from '@/lib/plants';
@@ -7,26 +8,31 @@ import { useRooms } from '@/lib/plants';
 export function AddPlantPage() {
   const navigate = useNavigate();
   const rooms = useRooms();
+  const location = useLocation();
+  // Set by the round button in the bottom nav: start with the photo picker. It is read once and
+  // then removed from the history entry, so a reload, or back and forward, does not open it again.
+  const [identifyAtStart] = useState(() => (location.state as { identify?: boolean } | null)?.identify === true);
+  useEffect(() => {
+    if (identifyAtStart) void navigate(location.pathname, { replace: true, state: null });
+    // Only the first render's state matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-md px-5 py-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <BackButton />
       <h1 className="mt-6 mb-6 text-2xl font-semibold tracking-tight">Add a plant</h1>
-      {rooms.isPending ? (
-        <div role="status" aria-label="Loading your rooms" className="h-40 animate-pulse rounded-xl bg-muted" />
-      ) : (
-        <>
-          {rooms.isError && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              Could not load your rooms. You can still add the plant without one.
-            </p>
-          )}
-          <AddPlantForm
-            rooms={rooms.data ?? []}
-            onCreated={(plant) => void navigate(`/plants/${plant.id}`, { replace: true })}
-          />
-        </>
+      {rooms.isError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          Could not load your rooms. You can still add the plant without one.
+        </p>
       )}
+      {/* The form (and the photo identifier) shows at once; only the room part waits for the rooms. */}
+      <AddPlantForm
+        rooms={rooms.isPending ? undefined : (rooms.data ?? [])}
+        identifyAtStart={identifyAtStart}
+        onCreated={(plant) => void navigate(`/plants/${plant.id}`, { replace: true })}
+      />
     </div>
   );
 }

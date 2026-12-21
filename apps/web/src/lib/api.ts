@@ -16,7 +16,10 @@ export class ApiError extends Error {
 // Node's fetch (tests) needs an absolute URL, hence the origin.
 export async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (init.body !== undefined) headers.set('Content-Type', 'application/json')
+  // FormData is left alone: the browser sets multipart/form-data with its boundary itself.
+  if (init.body !== undefined && !(init.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
 
   let res: Response
   try {

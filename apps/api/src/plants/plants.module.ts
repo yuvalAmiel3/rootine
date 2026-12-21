@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
+import { IdentificationQuotaService } from './identify/identification-quota.service';
+import { PlantIdentificationController } from './identify/plant-identification.controller';
+import { PlantIdentificationService } from './identify/plant-identification.service';
 import { PlantsController } from './plants.controller';
 import { PlantsService } from './plants.service';
 
 @Module({
-  imports: [AuthModule],
-  controllers: [PlantsController],
-  providers: [PlantsService],
+  imports: [AuthModule, AiModule],
+  controllers: [PlantsController, PlantIdentificationController],
+  providers: [PlantsService, PlantIdentificationService, IdentificationQuotaService],
 })
 export class PlantsModule {}

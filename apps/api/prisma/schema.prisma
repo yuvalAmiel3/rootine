@@ -8,16 +8,17 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  email        String    @unique
+  id                  String                @id @default(uuid())
+  email               String                @unique
   // Null for accounts that sign in only via Google (added later).
-  passwordHash String?   @map("password_hash")
-  displayName  String?   @map("display_name")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
-  sessions     Session[]
-  rooms        Room[]
-  plants       Plant[]
+  passwordHash        String?               @map("password_hash")
+  displayName         String?               @map("display_name")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at")
+  sessions            Session[]
+  rooms               Room[]
+  plants              Plant[]
+  identificationUsage IdentificationUsage[]
 
   @@map("users")
 }
@@ -73,4 +74,20 @@ model Plant {
   @@index([userId])
   @@index([roomId])
   @@map("plants")
+}
+
+// One row per plant-identification call, written before the call so failed calls count too (they
+// cost quota). Drives the rate limits. sessionId has no foreign key on purpose: sessions are deleted
+// on logout and cleanup, but the rows must stay for the daily cap shared by all demo sessions.
+model IdentificationUsage {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String   @map("session_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([sessionId, createdAt])
+  @@index([createdAt])
+  @@map("identification_usage")
 }

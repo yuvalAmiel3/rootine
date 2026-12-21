@@ -19,7 +19,6 @@ export function SignedInRoutes({ user }: { user: User }) {
       <Route path="plants/:id" element={<PlantDetailPage />} />
       <Route element={<AppShell user={user} />}>
         <Route index element={<HomePage />} />
-        <Route path="check" element={<ComingSoonPage title="Check a plant" />} />
         <Route path="ask" element={<ComingSoonPage title="Ask Rootine" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

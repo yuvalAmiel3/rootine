@@ -1,0 +1,34 @@
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { server } from '@/test/server'
+import { ApiError } from './api'
+import { identifyPlant } from './identify-api'
+
+const answer = { isPlant: true, candidates: [{ commonName: 'Monstera', scientificName: null, confidence: 0.9 }], note: null }
+
+describe('identifyPlant', () => {
+  it('posts the photo as multipart in the "photo" field, with no JSON content type', async () => {
+    let contentType = ''
+    server.use(
+      http.post('/api/plants/identify', async ({ request }) => {
+        contentType = request.headers.get('content-type') ?? ''
+        return HttpResponse.json(answer)
+      }),
+    )
+
+    await expect(identifyPlant(new Blob(['jpeg'], { type: 'image/jpeg' }))).resolves.toEqual(answer)
+
+    expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
+  })
+
+  it('fails loudly when the answer does not match the shared schema', async () => {
+    server.use(http.post('/api/plants/identify', () => HttpResponse.json({ isPlant: 'maybe' })))
+    await expect(identifyPlant(new Blob(['x']))).rejects.toThrow()
+  })
+
+  it('throws ApiError with the status and message of an error answer', async () => {
+    server.use(http.post('/api/plants/identify', () => HttpResponse.json({ message: 'Slow down' }, { status: 429 })))
+    await expect(identifyPlant(new Blob(['x']))).rejects.toMatchObject({ status: 429, message: 'Slow down' })
+    await expect(identifyPlant(new Blob(['x']))).rejects.toBeInstanceOf(ApiError)
+  })
+})

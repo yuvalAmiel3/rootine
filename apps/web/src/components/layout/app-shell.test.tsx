@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { StrictMode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { testUser } from '@/test/handlers';
 import { kitchen } from '@/test/fixtures';
@@ -21,11 +22,11 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveTextContent('A');
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Check a plant' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Identify a plant from a photo' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
   });
 
-  it('moves between Home, Check and Ask, marking the current tab', async () => {
+  it('moves between Home and Ask, marking the current tab', async () => {
     signedIn();
     renderWithClient(<App />);
     const user = userEvent.setup();
@@ -36,11 +37,46 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
 
-    await user.click(screen.getByRole('link', { name: 'Check a plant' }));
-    expect(screen.getByRole('heading', { name: 'Check a plant' })).toBeVisible();
-
     await user.click(screen.getByRole('link', { name: 'Home' }));
     expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
+  });
+
+  it('the round button opens Add plant and asks for the photo picker right away', async () => {
+    signedIn();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'Identify a plant from a photo' }));
+
+    expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Photo to identify')).toBeInTheDocument();
+    click.mockRestore();
+  });
+
+  it('the round button opens the picker once under StrictMode, and again only for a new tap, not after going back', async () => {
+    signedIn();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    renderWithClient(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'Identify a plant from a photo' }));
+    await screen.findByRole('heading', { name: 'Add a plant' });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    await screen.findByRole('heading', { name: 'Your plants' });
+    expect(click).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('link', { name: 'Identify a plant from a photo' }));
+    await screen.findByRole('heading', { name: 'Add a plant' });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    click.mockRestore();
   });
 
   it('opens the profile from the avatar, without the bottom nav, and goes back', async () => {

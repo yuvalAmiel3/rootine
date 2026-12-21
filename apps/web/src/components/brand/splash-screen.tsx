@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { Viewfinder } from './viewfinder';
 
 // The full-screen loading state while the session check runs: a viewfinder with a scan line
 // sweeping over a sprout whose new leaf grows. Styles and keyframes are in index.css (.splash-*).
@@ -32,23 +33,7 @@ export function SplashScreen({
       }}
     >
       <span className="sr-only">Loading Rootine</span>
-      <div className="splash-vf" aria-hidden="true">
-        <div
-          className="splash-corner"
-          style={{ top: 0, left: 0, borderWidth: '3px 0 0 3px', borderRadius: '8px 0 0 0' }}
-        />
-        <div
-          className="splash-corner"
-          style={{ top: 0, right: 0, borderWidth: '3px 3px 0 0', borderRadius: '0 8px 0 0' }}
-        />
-        <div
-          className="splash-corner"
-          style={{ bottom: 0, left: 0, borderWidth: '0 0 3px 3px', borderRadius: '0 0 0 8px' }}
-        />
-        <div
-          className="splash-corner"
-          style={{ bottom: 0, right: 0, borderWidth: '0 3px 3px 0', borderRadius: '0 0 8px 0' }}
-        />
+      <Viewfinder onCycleEnd={onCycleEnd}>
         <svg
           width="76"
           height="76"
@@ -83,8 +68,7 @@ export function SplashScreen({
             <path d="M24 18Q24.8 11 25 4" strokeWidth="1.4" />
           </g>
         </svg>
-        <div className="splash-scan" onAnimationIteration={onCycleEnd} />
-      </div>
+      </Viewfinder>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} aria-hidden="true">
         <div className="splash-dot" />
         <div style={{ fontSize: 21, fontWeight: 500, letterSpacing: '-0.3px', color: 'var(--primary-foreground)' }}>

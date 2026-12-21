@@ -1,0 +1,32 @@
+# Secret scanning, run in CI on every PR and by the pre-commit hook (.githooks/pre-commit).
+# Keeps gitleaks' built-in rules and adds what they miss for this project.
+title = "rootine"
+
+[extend]
+useDefault = true
+
+# Google's newer API key format (AQ.<chars>). The built-in Google rule only knows "AIza...".
+[[rules]]
+id = "google-api-key-aq"
+description = "Google API key (new AQ. format)"
+regex = '''\bAQ\.[A-Za-z0-9_-]{30,}'''
+keywords = ["aq."]
+
+# A database URL that carries a password. Placeholders for local development are allowed below.
+[[rules]]
+id = "database-url-with-password"
+description = "PostgreSQL URL with an embedded password"
+regex = '''postgres(?:ql)?://[^\s:/@"']+:[^\s@"']+@[^\s/"']+'''
+keywords = ["postgres://", "postgresql://"]
+
+  [[rules.allowlists]]
+  description = "local development databases (docker compose, .env.example)"
+  regexTarget = "match"
+  regexes = ['''@(localhost|127\.0\.0\.1|postgres)(:|/|$)''']
+
+# The NestJS boilerplate README links a public CI badge whose query string looks like a token.
+[[allowlists]]
+description = "public placeholder in the NestJS README badge"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''token=abc123def456''']

@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '@/test/server'
 import { testUser } from '@/test/handlers'
-import { ApiError, demoLogin, getMe, login, logout, register } from './api'
+import { ApiError, demoLogin, getMe, login, logout, register, request } from './api'
 
 describe('getMe', () => {
   it('returns the signed-in user', async () => {
@@ -113,5 +113,23 @@ describe('demoLogin and logout', () => {
 
   it('logout resolves on 204', async () => {
     await expect(logout()).resolves.toBeUndefined()
+  })
+})
+
+describe('request with FormData', () => {
+  it('leaves the content type to the browser so the multipart boundary is set', async () => {
+    let contentType: string | null = 'unset'
+    server.use(
+      http.post('/api/upload', ({ request }) => {
+        contentType = request.headers.get('content-type')
+        return HttpResponse.json({})
+      }),
+    )
+    const form = new FormData()
+    form.append('photo', new Blob(['x']), 'x.jpg')
+
+    await request('/api/upload', { method: 'POST', body: form })
+
+    expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
   })
 })
