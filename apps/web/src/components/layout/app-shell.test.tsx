@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { testUser } from '@/test/handlers';
@@ -51,6 +52,30 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Photo to identify')).toBeInTheDocument();
+    click.mockRestore();
+  });
+
+  it('the round button opens the picker once under StrictMode, and again only for a new tap, not after going back', async () => {
+    signedIn();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    renderWithClient(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'Identify a plant from a photo' }));
+    await screen.findByRole('heading', { name: 'Add a plant' });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    await screen.findByRole('heading', { name: 'Your plants' });
+    expect(click).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('link', { name: 'Identify a plant from a photo' }));
+    await screen.findByRole('heading', { name: 'Add a plant' });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
     click.mockRestore();
   });
 

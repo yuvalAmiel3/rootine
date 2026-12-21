@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { Route, Routes } from 'react-router';
+import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bedroom, makePlant, makeRoom, sampleRooms } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
@@ -218,6 +218,36 @@ describe('AddPlantPage: identify from photo', () => {
     await user.click(screen.getByRole('button', { name: 'Add plant' }));
     await screen.findByText('Plant page');
     expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
+  });
+});
+
+describe('AddPlantPage: starting from the bottom nav and loading', () => {
+  it('shows the identify button and the form at once, while the rooms are still loading', async () => {
+    server.use(http.get('/api/rooms', async () => (await delay(5000), HttpResponse.json({ items: [] }))));
+    renderAdd();
+
+    expect(await screen.findByRole('button', { name: 'Identify from photo' })).toBeVisible();
+    expect(screen.getByLabelText('Nickname')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Loading your rooms' })).toBeVisible();
+  });
+
+  it('removes the "identify" flag from the history entry after using it', async () => {
+    const seen: unknown[] = [];
+    const Probe = () => (seen.push(useLocation().state), null);
+    renderWithClient(
+      <>
+        <Probe />
+        <Routes>
+          <Route path="/plants/new" element={<AddPlantPage />} />
+        </Routes>
+      </>,
+      { route: { pathname: '/plants/new', state: { identify: true } } },
+    );
+
+    await screen.findByLabelText('Photo to identify');
+
+    await waitFor(() => expect(seen.at(-1)).toBeNull());
+    expect(seen[0]).toEqual({ identify: true });
   });
 });
 

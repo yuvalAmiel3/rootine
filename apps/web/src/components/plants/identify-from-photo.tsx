@@ -47,8 +47,12 @@ export function IdentifyFromPhoto({
   // Frees the preview image when it is replaced or the panel goes away.
   useEffect(() => (preview ? () => URL.revokeObjectURL(preview) : undefined), [preview]);
   useEffect(() => () => abort.current?.abort(), []);
+  const autoStarted = useRef(false);
+  // Once only: React's StrictMode runs effects twice in development, and a second click() would
+  // open a second picker.
   useEffect(() => {
-    if (!autoStart) return;
+    if (!autoStart || autoStarted.current) return;
+    autoStarted.current = true;
     button.current?.focus();
     input.current?.click();
   }, [autoStart]);

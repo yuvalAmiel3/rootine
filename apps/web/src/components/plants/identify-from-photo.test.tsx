@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/server';
@@ -112,6 +113,18 @@ describe('IdentifyFromPhoto', () => {
 
     expect(click).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toHaveFocus();
+    click.mockRestore();
+  });
+
+  it('with autoStart opens the picker exactly once under StrictMode, which runs effects twice', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    render(
+      <StrictMode>
+        <IdentifyFromPhoto onPick={vi.fn()} autoStart />
+      </StrictMode>,
+    );
+
+    expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
   });
 

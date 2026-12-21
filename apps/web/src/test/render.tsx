@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, type InitialEntry } from 'react-router';
 import { createQueryClient } from '@/lib/query-client';
 
 // Renders with a fresh QueryClient and a router that starts at `route`. Several routes are a
@@ -9,7 +9,7 @@ import { createQueryClient } from '@/lib/query-client';
 // so tests can read the cache.
 export function renderWithClient(
   ui: ReactElement,
-  { route = '/' }: { route?: string | string[] } = {},
+  { route = '/' }: { route?: InitialEntry | InitialEntry[] } = {},
 ) {
   const entries = [route].flat();
   const queryClient = createQueryClient();
