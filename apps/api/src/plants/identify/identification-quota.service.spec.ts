@@ -46,7 +46,7 @@ function fakePrisma(emails: Record<string, string>) {
   return { prisma, rows, tx };
 }
 
-const env = { IDENTIFY_PER_MINUTE: 3, IDENTIFY_PER_DAY: 5, IDENTIFY_DEMO_DAILY_CAP: 4 } as Env;
+const env = { IDENTIFY_PER_MINUTE: 3, IDENTIFY_PER_DAY: 5, IDENTIFY_DEMO_SESSION_DAILY: 3, IDENTIFY_DEMO_DAILY_CAP: 4 } as Env;
 const session = (userId: string, email: string, sessionId: string): AuthenticatedSession => ({
   sessionId,
   user: { id: userId, email, displayName: null, createdAt: new Date(0) },
@@ -117,6 +117,16 @@ describe('IdentificationQuotaService', () => {
 
       await expect(quota.reserve(demo('visitor-a'), at(3))).rejects.toMatchObject({ scope: 'minute' });
       await expect(quota.reserve(demo('visitor-b'), at(3))).resolves.toBeUndefined();
+    });
+
+    it('limits each demo session per day, so one visitor cannot use the whole shared cap', async () => {
+      const { quota } = setup();
+      await quota.reserve(demo('a'), at(0));
+      await quota.reserve(demo('a'), at(120));
+      await quota.reserve(demo('a'), at(240));
+
+      await expect(quota.reserve(demo('a'), at(360))).rejects.toMatchObject({ scope: 'demo-session-day' });
+      await expect(quota.reserve(demo('b'), at(360))).resolves.toBeUndefined();
     });
 
     it('stops all demo sessions together at the daily cap', async () => {

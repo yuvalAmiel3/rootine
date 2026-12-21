@@ -24,6 +24,7 @@ describe('POST /api/plants/identify (e2e)', () => {
         DEMO_LOGIN_ENABLED: 'true',
         IDENTIFY_PER_MINUTE: '2',
         IDENTIFY_PER_DAY: '100',
+        IDENTIFY_DEMO_SESSION_DAILY: '2',
         IDENTIFY_DEMO_DAILY_CAP: '3',
       },
       { llm: llm as unknown as LlmProvider },

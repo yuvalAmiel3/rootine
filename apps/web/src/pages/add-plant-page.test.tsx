@@ -1,13 +1,19 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bedroom, makePlant, makeRoom, sampleRooms } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import { AddPlantPage } from './add-plant-page';
 import { HomePage } from './home-page';
+
+// The browser's image decoding does not exist in jsdom.
+vi.mock('@/lib/resize-image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/resize-image')>()),
+  resizeImage: () => Promise.resolve(new Blob(['jpeg'])),
+}));
 
 const renderAdd = () =>
   renderWithClient(
@@ -180,6 +186,68 @@ describe('creating a room from the add form', () => {
 
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(posts).toBe(0);
+  });
+});
+
+describe('AddPlantPage: identify from photo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('pre-fills only the Species field with the chosen candidate; nothing is saved until Add', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+    const bodies = fakeCreatePlant();
+    server.use(
+      http.post('/api/plants/identify', () =>
+        HttpResponse.json({
+          isPlant: true,
+          candidates: [{ commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.9 }],
+          note: null,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAdd();
+
+    await user.upload(await screen.findByLabelText('Photo to identify'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+    await user.click(await screen.findByRole('button', { name: /Swiss cheese plant/ }));
+
+    expect(screen.getByLabelText('Species')).toHaveValue('Swiss cheese plant');
+    expect(screen.getByLabelText('Nickname')).toHaveValue('');
+    expect(bodies).toHaveLength(0);
+
+    await user.type(screen.getByLabelText('Nickname'), 'Monty');
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
+  });
+});
+
+describe('AddPlantPage: starting from the bottom nav and loading', () => {
+  it('shows the identify button and the form at once, while the rooms are still loading', async () => {
+    server.use(http.get('/api/rooms', async () => (await delay(5000), HttpResponse.json({ items: [] }))));
+    renderAdd();
+
+    expect(await screen.findByRole('button', { name: 'Identify from photo' })).toBeVisible();
+    expect(screen.getByLabelText('Nickname')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Loading your rooms' })).toBeVisible();
+  });
+
+  it('removes the "identify" flag from the history entry after using it', async () => {
+    const seen: unknown[] = [];
+    const Probe = () => (seen.push(useLocation().state), null);
+    renderWithClient(
+      <>
+        <Probe />
+        <Routes>
+          <Route path="/plants/new" element={<AddPlantPage />} />
+        </Routes>
+      </>,
+      { route: { pathname: '/plants/new', state: { identify: true } } },
+    );
+
+    await screen.findByLabelText('Photo to identify');
+
+    await waitFor(() => expect(seen.at(-1)).toBeNull());
+    expect(seen[0]).toEqual({ identify: true });
   });
 });
 

@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useCreatePlant } from '@/lib/plants';
 import { CreateRoom } from './create-room';
+import { IdentifyFromPhoto } from './identify-from-photo';
 import { RoomSelect } from './room-select';
 
 const addSchema = z.object({
@@ -20,9 +21,12 @@ const addSchema = z.object({
 // can be created right here and is selected as soon as it exists.
 export function AddPlantForm({
   rooms,
+  identifyAtStart = false,
   onCreated,
 }: {
-  rooms: Room[];
+  /** undefined while the rooms are loading: the room field shows a placeholder, the rest works. */
+  rooms: Room[] | undefined;
+  identifyAtStart?: boolean;
   onCreated: (plant: Plant) => void;
 }) {
   const create = useCreatePlant();
@@ -53,6 +57,10 @@ export function AddPlantForm({
           <AlertDescription>Could not add the plant. Please try again.</AlertDescription>
         </Alert>
       )}
+      <IdentifyFromPhoto
+        autoStart={identifyAtStart}
+        onPick={(species) => setValue('speciesLabel', species, { shouldValidate: true })}
+      />
       <TextField label="Nickname" error={errors.nickname?.message} {...register('nickname')} />
       <TextField
         label="Species"
@@ -60,24 +68,30 @@ export function AddPlantForm({
         error={errors.speciesLabel?.message}
         {...register('speciesLabel')}
       />
-      {/* Controlled, not registered: a room just created is selected before its option has rendered. */}
-      <RoomSelect
-        rooms={rooms}
-        value={roomId}
-        onChange={(event) => setValue('roomId', event.target.value)}
-      />
-      {addingRoom ? (
-        <CreateRoom
-          onCancel={() => setAddingRoom(false)}
-          onCreated={(room) => {
-            setValue('roomId', room.id);
-            setAddingRoom(false);
-          }}
-        />
+      {rooms === undefined ? (
+        <div role="status" aria-label="Loading your rooms" className="h-20 animate-pulse rounded-xl bg-muted" />
       ) : (
-        <Button type="button" variant="link" className="justify-self-start px-0" onClick={() => setAddingRoom(true)}>
-          + New room
-        </Button>
+        <>
+          {/* Controlled, not registered: a room just created is selected before its option has rendered. */}
+          <RoomSelect
+            rooms={rooms}
+            value={roomId}
+            onChange={(event) => setValue('roomId', event.target.value)}
+          />
+          {addingRoom ? (
+            <CreateRoom
+              onCancel={() => setAddingRoom(false)}
+              onCreated={(room) => {
+                setValue('roomId', room.id);
+                setAddingRoom(false);
+              }}
+            />
+          ) : (
+            <Button type="button" variant="link" className="justify-self-start px-0" onClick={() => setAddingRoom(true)}>
+              + New room
+            </Button>
+          )}
+        </>
       )}
       <Button type="submit" disabled={create.isPending}>
         {create.isPending ? 'Adding…' : 'Add plant'}
