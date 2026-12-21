@@ -1,26 +1,37 @@
-import { Home, MessageCircle, ScanLine } from 'lucide-react';
+import { Home, MessageCircle, ScanLine, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { cn } from '@/lib/utils';
 
-// A tab: icon and label, with a soft green pill behind them while it is the current page.
-function Tab({ to, end, icon, children }: { to: string; end?: boolean; icon: ReactNode; children: ReactNode }) {
+// A tab: icon and label. The current page tints the whole slot (the NavLink is the slot, so the
+// tint fills it evenly next to the round button) and the icon turns solid.
+function Tab({
+  to,
+  end,
+  icon: Icon,
+  children,
+}: {
+  to: string;
+  end?: boolean;
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
   return (
     <NavLink
       to={to}
       end={end}
-      className="flex flex-1 justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={({ isActive }) =>
+        cn(
+          'flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+          isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground',
+        )
+      }
     >
       {({ isActive }) => (
-        <span
-          className={cn(
-            'flex flex-col items-center gap-0.5 rounded-full px-5 py-1.5 text-xs font-medium transition-colors',
-            isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground',
-          )}
-        >
-          {icon}
+        <>
+          <Icon className={cn('size-5', isActive && 'fill-current')} aria-hidden="true" />
           {children}
-        </span>
+        </>
       )}
     </NavLink>
   );
@@ -37,7 +48,7 @@ export function BottomNav() {
       className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 px-4"
     >
       <div className="pointer-events-auto mx-auto flex max-w-md items-center rounded-full border border-border/60 bg-background/75 px-2 py-1.5 shadow-lg shadow-black/10 backdrop-blur-md">
-        <Tab to="/" end icon={<Home className="size-5" aria-hidden="true" />}>
+        <Tab to="/" end icon={Home}>
           Home
         </Tab>
         <NavLink
@@ -48,7 +59,7 @@ export function BottomNav() {
         >
           <ScanLine className="size-6" aria-hidden="true" />
         </NavLink>
-        <Tab to="/ask" icon={<MessageCircle className="size-5" aria-hidden="true" />}>
+        <Tab to="/ask" icon={MessageCircle}>
           Ask
         </Tab>
       </div>
