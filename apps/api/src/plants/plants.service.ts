@@ -100,12 +100,16 @@ export class PlantsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    // The photo rows go with the plant (ON DELETE CASCADE), so read the file keys first.
+    const photos = await this.prisma.plantPhoto.findMany({ where: { plantId: id, userId }, select: { storageKey: true } });
     try {
       await this.prisma.plant.delete({ where: { id, userId } });
     } catch (error) {
       if (isRecordNotFound(error)) throw new NotFoundException('Plant not found');
       throw error;
     }
+    // After the delete succeeded; a failure here is logged and only leaves an unused file behind.
+    await this.photos.discard(photos.map((photo) => photo.storageKey));
   }
 
   // A plant may only be put in one of the caller's own rooms. Someone else's room id gets the
