@@ -26,7 +26,8 @@ function errorMessage(error: unknown): string {
 
 // "Identify from photo" for the add-plant form. The photo is shrunk in the browser, sent to the API
 // and shown with the splash's scan animation while the model works. Up to 3 candidates come back;
-// choosing one calls onPick with its name, which only pre-fills the Species field. Nothing is saved.
+// choosing one calls onPick with its name, which only pre-fills the Species field. Nothing is saved
+// here: onPhoto hands the photo to the form, which uploads it only when the plant is added.
 //
 // autoStart (the bottom nav's round button): try to open the photo picker as soon as the panel
 // shows. Browsers only allow that shortly after a tap, so it can be refused (slow connection, some
@@ -34,9 +35,12 @@ function errorMessage(error: unknown): string {
 // tap or Enter does it.
 export function IdentifyFromPhoto({
   onPick,
+  onPhoto,
   autoStart = false,
 }: {
   onPick: (species: string) => void;
+  /** The (shrunk) photo, once it has been identified, so the form can save it with the plant. */
+  onPhoto?: (photo: Blob) => void;
   autoStart?: boolean;
 }) {
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -72,7 +76,10 @@ export function IdentifyFromPhoto({
       const preview = URL.createObjectURL(photo);
       setState({ status: 'working', preview });
       const result = await identifyPlant(photo, controller.signal);
-      if (!controller.signal.aborted) setState({ status: 'done', result, preview });
+      if (!controller.signal.aborted) {
+        setState({ status: 'done', result, preview });
+        onPhoto?.(photo);
+      }
     } catch (error) {
       if (!controller.signal.aborted) setState({ status: 'error', message: errorMessage(error) });
     }
