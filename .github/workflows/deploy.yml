@@ -46,6 +46,22 @@ jobs:
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
 
+      # TEMPORARY: prints the claims of the OIDC token (never the token) and the role ARN in use, to
+      # compare with the role's trust policy. Remove once the deploy works.
+      - name: Show OIDC claims (temporary)
+        run: |
+          node -e '
+            (async () => {
+              const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=sts.amazonaws.com";
+              const res = await fetch(url, { headers: { Authorization: "Bearer " + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+              const { value } = await res.json();
+              console.log("::add-mask::" + value);
+              const c = JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString());
+              for (const k of ["iss", "aud", "sub", "repository", "repository_owner", "environment", "ref", "job_workflow_ref"]) console.log(k + ": " + JSON.stringify(c[k]));
+            })().catch((e) => { console.error("could not read the token:", e.message); process.exit(1); });
+          '
+          echo "role-to-assume (variable AWS_ROLE_ARN): [${{ vars.AWS_ROLE_ARN }}]"
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
