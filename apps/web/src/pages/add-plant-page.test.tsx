@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
@@ -215,43 +215,210 @@ const identifiedAs = (name: string) =>
     ),
   );
 
-// Picks a photo and chooses the candidate: the form now holds the photo.
+// Picks a photo: the result sheet opens with the match, and the form holds the photo.
 async function identify(user: ReturnType<typeof userEvent.setup>, name: string) {
   identifiedAs(name);
   await user.upload(await screen.findByLabelText('Photo to identify'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
-  await user.click(await screen.findByRole('button', { name: new RegExp(name) }));
+  await screen.findByRole('heading', { name });
 }
 
 describe('AddPlantPage: identify from photo', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('pre-fills only the Species field with the chosen candidate; nothing is saved until Add', async () => {
+  it('opens the result sheet with the best match as the species; nothing is saved until Add', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
     const bodies = fakeCreatePlant();
     fakePhotoUpload();
-    server.use(
-      http.post('/api/plants/identify', () =>
-        HttpResponse.json({
-          isPlant: true,
-          candidates: [{ commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.9 }],
-          note: null,
-        }),
-      ),
-    );
+    identifiedAs('Swiss cheese plant');
     const user = userEvent.setup();
     renderAdd();
 
     await user.upload(await screen.findByLabelText('Photo to identify'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
-    await user.click(await screen.findByRole('button', { name: /Swiss cheese plant/ }));
 
-    expect(screen.getByLabelText('Species')).toHaveValue('Swiss cheese plant');
-    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' })).toBeVisible();
+    expect(screen.queryByLabelText('Species')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Give it a name (optional)')).toHaveValue('');
     expect(bodies).toHaveLength(0);
 
-    await user.type(screen.getByLabelText('Nickname (optional)'), 'Monty');
+    await user.type(screen.getByLabelText('Give it a name (optional)'), 'Monty');
     await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     await screen.findByText('Plant page');
     expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
+  });
+});
+
+type Match = { commonName: string; scientificName: string | null; confidence: number };
+const photoFile = () => new File(['x'], 'p.jpg', { type: 'image/jpeg' });
+const answerWith = (...candidates: Match[]) =>
+  server.use(http.post('/api/plants/identify', () => HttpResponse.json({ isPlant: true, candidates, note: null })));
+const swiss: Match = { commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.92 };
+const pothos: Match = { commonName: 'Golden pothos', scientificName: 'Epipremnum aureum', confidence: 0.55 };
+const fern: Match = { commonName: 'Boston fern', scientificName: null, confidence: 0.3 };
+
+describe('AddPlantPage: the identify result sheet', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubUrls = () =>
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+  async function openSheet(...candidates: Match[]) {
+    stubUrls();
+    answerWith(...candidates);
+    const user = userEvent.setup();
+    renderAdd();
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: candidates[0]!.commonName });
+    return user;
+  }
+
+  it('shows the photo, the match pill, the names, the fields and the button; the page heading steps aside', async () => {
+    await openSheet(swiss, pothos, fern);
+
+    expect(screen.getByAltText('Your photo')).toHaveAttribute('src', 'blob:p');
+    expect(screen.getByText('Very likely a match')).toBeVisible();
+    expect(screen.getByText('Monstera deliciosa')).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Room' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '+ New room' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add to my plants' })).toBeVisible();
+    expect(screen.getByText('This photo will be saved with your plant.')).toBeVisible();
+    // One h1, and it is the plant's name; no "Add a plant" heading, no species box.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Add a plant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Identify from photo' })).not.toBeInTheDocument();
+  });
+
+  it('"Not it?" lists the other matches, with confidence words and no percentages, and picking one swaps it in', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await openSheet(swiss, pothos, fern);
+    expect(screen.queryByRole('group', { name: 'Other matches' })).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: 'Not it? See 2 other matches' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    const group = screen.getByRole('group', { name: 'Other matches' });
+    expect(group).toHaveTextContent('Golden pothos');
+    expect(group).toHaveTextContent('Epipremnum aureum');
+    expect(group).toHaveTextContent('Likely');
+    expect(group).toHaveTextContent('Boston fern');
+    expect(group).toHaveTextContent('Possible');
+    expect(group).not.toHaveTextContent('%');
+    expect(group).not.toHaveTextContent('Swiss cheese plant'); // the current match is not listed
+
+    await user.click(within(group).getByRole('button', { name: /Golden pothos/ }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Golden pothos' })).toBeVisible();
+    expect(screen.getByText('Likely a match')).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Other matches' })).not.toBeInTheDocument(); // closes after a pick
+    // The old best match moved into the list.
+    await user.click(screen.getByRole('button', { name: 'Not it? See 2 other matches' }));
+    expect(screen.getByRole('group', { name: 'Other matches' })).toHaveTextContent('Swiss cheese plant');
+
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Golden pothos' });
+  });
+
+  it('with a single match the link goes straight to typing the species', async () => {
+    const user = await openSheet(swiss);
+
+    expect(screen.queryByRole('button', { name: /other match/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Not it? I'll type it" }));
+
+    expect(screen.getByRole('heading', { name: 'Add a plant' })).toBeVisible();
+    expect(screen.getByLabelText('Species')).toHaveValue('');
+  });
+
+  it('"None of these" goes back to the plain form, keeps the photo to save and what was typed, and does not open the picker again', async () => {
+    stubUrls();
+    answerWith(swiss, pothos);
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    const user = userEvent.setup();
+    renderWithClient(
+      <Routes>
+        <Route path="/plants/new" element={<AddPlantPage />} />
+        <Route path="/plants/:id" element={<p>Plant page</p>} />
+      </Routes>,
+      { route: { pathname: '/plants/new', state: { identify: true } } },
+    );
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1)); // the one from the nav button
+    await user.type(screen.getByLabelText('Give it a name (optional)'), 'Monty');
+
+    await user.click(screen.getByRole('button', { name: 'Not it? See 1 other match' }));
+    await user.click(screen.getByRole('button', { name: "None of these, I'll type it" }));
+
+    expect(screen.getByRole('heading', { name: 'Add a plant' })).toBeVisible();
+    expect(screen.getByLabelText('Species')).toHaveValue('');
+    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Monty');
+    expect(screen.getByText('This photo will be saved with your plant.')).toBeVisible();
+    expect(click).toHaveBeenCalledTimes(1); // the plain form came back, the picker did not open again
+
+    await user.type(screen.getByLabelText('Species'), 'Cactus');
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Cactus', photoUpload: UPLOAD_ID });
+    click.mockRestore();
+  });
+
+  it('the room chips work in the sheet, including "+ New room"', async () => {
+    const bodies = fakeCreatePlant();
+    const rooms = [...sampleRooms];
+    server.use(
+      http.get('/api/rooms', () => HttpResponse.json({ items: rooms })),
+      http.post('/api/rooms', async ({ request }) => {
+        const { name } = (await request.json()) as { name: string };
+        const room = makeRoom({ id: '99999999-9999-4999-8999-999999999999', name, plantCount: 0 });
+        rooms.push(room);
+        return HttpResponse.json({ room }, { status: 201 });
+      }),
+    );
+    fakePhotoUpload();
+    const user = await openSheet(swiss);
+
+    await user.click(await screen.findByRole('radio', { name: 'Bedroom' }));
+    expect(screen.getByRole('radio', { name: 'Bedroom' })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: '+ New room' }));
+    await user.type(screen.getByLabelText('New room name'), 'Office');
+    await user.click(screen.getByRole('button', { name: 'Add room' }));
+    expect(await screen.findByRole('radio', { name: 'Office' })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ roomId: '99999999-9999-4999-8999-999999999999' });
+  });
+
+  it('keeps a bar with the name on top once the title has scrolled away, and removes it when it is back', async () => {
+    let notify: IntersectionObserverCallback = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    await openSheet(swiss);
+    expect(screen.queryByTestId('mini-header')).not.toBeInTheDocument();
+
+    act(() =>
+      notify([{ isIntersecting: false, boundingClientRect: { top: -20 } } as IntersectionObserverEntry], {} as IntersectionObserver),
+    );
+    const bar = await screen.findByTestId('mini-header');
+    expect(bar).toHaveTextContent('Swiss cheese plant');
+    expect(bar).toHaveTextContent('Monstera deliciosa');
+    expect(bar).toHaveClass('bg-card'); // solid, nothing shows through
+
+    act(() =>
+      notify([{ isIntersecting: true, boundingClientRect: { top: 300 } } as IntersectionObserverEntry], {} as IntersectionObserver),
+    );
+    expect(screen.queryByTestId('mini-header')).not.toBeInTheDocument();
   });
 });
 
@@ -267,7 +434,7 @@ describe('AddPlantPage: saving the photo with the plant', () => {
 
     await identify(user, 'Swiss cheese plant');
 
-    expect(screen.getByAltText('Photo to save with your plant')).toBeVisible();
+    expect(screen.getByAltText('Your photo')).toBeVisible();
     expect(screen.getByText('This photo will be saved with your plant.')).toBeVisible();
   });
 
@@ -296,7 +463,8 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     await identify(user, 'Swiss cheese plant');
 
     await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
-    expect(screen.queryByAltText('Photo to save with your plant')).not.toBeInTheDocument();
+    expect(screen.queryByText('This photo will be saved with your plant.')).not.toBeInTheDocument();
+    expect(screen.getByText('Your photo will not be saved.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();

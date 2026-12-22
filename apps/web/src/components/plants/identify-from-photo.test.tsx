@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
@@ -20,11 +20,11 @@ const fern = { commonName: 'Boston fern', scientificName: 'Nephrolepis exaltata'
 const answer = (body: JsonBodyType, status = 200) =>
   server.use(http.post('/api/plants/identify', () => HttpResponse.json(body, { status })));
 
-async function choosePhoto(onPick = vi.fn(), onPhoto = vi.fn()) {
+async function choosePhoto(onIdentified = vi.fn(), onPhoto = vi.fn()) {
   const user = userEvent.setup();
-  render(<IdentifyFromPhoto onPick={onPick} onPhoto={onPhoto} />);
+  render(<IdentifyFromPhoto onIdentified={onIdentified} onPhoto={onPhoto} />);
   await user.upload(screen.getByLabelText('Photo to identify'), new File(['x'], 'plant.jpg', { type: 'image/jpeg' }));
-  return { user, onPick, onPhoto };
+  return { user, onIdentified, onPhoto };
 }
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('IdentifyFromPhoto', () => {
   it('starts with the button and the privacy note', () => {
-    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
     expect(screen.getByText(/Our AI assistant will identify your plant/)).toBeInTheDocument();
     // The provider is not in the main line; it is one tap away.
@@ -44,7 +44,7 @@ describe('IdentifyFromPhoto', () => {
 
   it('"How it works" opens a sheet that names Google Gemini and the free-tier use of photos', async () => {
     const user = userEvent.setup();
-    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} />);
 
     await user.click(screen.getByRole('button', { name: 'How it works' }));
 
@@ -56,7 +56,7 @@ describe('IdentifyFromPhoto', () => {
 
   it('the sheet says a saved photo can be seen by anyone with its link, and that deleting the plant deletes it', async () => {
     const user = userEvent.setup();
-    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} />);
 
     await user.click(screen.getByRole('button', { name: 'How it works' }));
 
@@ -69,7 +69,7 @@ describe('IdentifyFromPhoto', () => {
   });
 
   it('takes any photo from camera or gallery: the input has no capture attribute', () => {
-    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} />);
     const input = screen.getByLabelText('Photo to identify');
     expect(input).not.toHaveAttribute('capture');
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
@@ -133,51 +133,17 @@ describe('IdentifyFromPhoto', () => {
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
   });
 
-  it('closes by itself when the answer arrives', async () => {
-    answer({ isPlant: true, candidates: [monstera], note: null });
-    await choosePhoto();
+  it('hands the answer to the form when there are candidates, closes the screen, and shows nothing of its own', async () => {
+    const result = { isPlant: true, candidates: [monstera, pothos, fern], note: null };
+    answer(result);
+    const { onIdentified } = await choosePhoto();
 
-    expect(await screen.findByRole('group', { name: 'Possible matches' })).toBeVisible();
+    await waitFor(() => expect(onIdentified).toHaveBeenCalledExactlyOnceWith(result));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('shows the candidates with confidence words and pre-fills the species of the one picked', async () => {
-    answer({ isPlant: true, candidates: [monstera, pothos, fern], note: null });
-    const { user, onPick } = await choosePhoto();
-
-    const group = await screen.findByRole('group', { name: 'Possible matches' });
-    expect(group).toHaveTextContent('Swiss cheese plant');
-    expect(group).toHaveTextContent('Monstera deliciosa');
-    expect(group).toHaveTextContent('Very likely');
-    expect(group).toHaveTextContent('Likely');
-    expect(group).toHaveTextContent('Possible');
-    expect(group).not.toHaveTextContent('%');
-
-    await user.click(screen.getByRole('button', { name: /Golden pothos/ }));
-
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('Golden pothos');
-    expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeInTheDocument();
-  });
-
-  it('keeps a small thumbnail of the photo next to the answer, so it is clear what it refers to', async () => {
-    answer({ isPlant: true, candidates: [monstera], note: null });
-    await choosePhoto();
-
-    await screen.findByRole('group', { name: 'Possible matches' });
-
-    expect(screen.getByAltText('Your photo')).toHaveAttribute('src', 'blob:preview');
-  });
-
-  it('puts the photo on top and the candidates full width below it, with the confidence as a pill in the card', async () => {
-    answer({ isPlant: true, candidates: [monstera], note: null });
-    await choosePhoto();
-
-    const group = await screen.findByRole('group', { name: 'Possible matches' });
-    const photo = screen.getByAltText('Your photo');
-
-    expect(photo.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const card = screen.getByRole('button', { name: /Swiss cheese plant/ });
-    expect(card).toHaveTextContent('Very likely'); // inside the card, under the name
+    // The candidates are the result sheet's business now.
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('Your photo')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
   });
 
   it('shows the thumbnail with a "not a plant" answer too', async () => {
@@ -189,7 +155,7 @@ describe('IdentifyFromPhoto', () => {
 
   it('with autoStart it tries to open the photo picker and focuses the button as a fallback', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
-    render(<IdentifyFromPhoto onPick={vi.fn()} autoStart />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} autoStart />);
 
     expect(click).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toHaveFocus();
@@ -200,7 +166,7 @@ describe('IdentifyFromPhoto', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
     render(
       <StrictMode>
-        <IdentifyFromPhoto onPick={vi.fn()} autoStart />
+        <IdentifyFromPhoto onIdentified={vi.fn()} autoStart />
       </StrictMode>,
     );
 
@@ -210,19 +176,17 @@ describe('IdentifyFromPhoto', () => {
 
   it('without autoStart it leaves the picker closed', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
-    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+    render(<IdentifyFromPhoto onIdentified={vi.fn()} />);
     expect(click).not.toHaveBeenCalled();
     click.mockRestore();
   });
 
-  it('"None of these" closes the list without picking anything', async () => {
-    answer({ isPlant: true, candidates: [monstera], note: null });
-    const { user, onPick } = await choosePhoto();
+  it('does not hand over an answer without candidates, and says so itself', async () => {
+    answer({ isPlant: false, candidates: [], note: 'A table.' });
+    const { onIdentified } = await choosePhoto();
 
-    await user.click(await screen.findByRole('button', { name: "None of these, I'll type it" }));
-
-    expect(onPick).not.toHaveBeenCalled();
-    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    await screen.findByText(/does not look like a plant/);
+    expect(onIdentified).not.toHaveBeenCalled();
   });
 
   it('says so when the photo is not a plant', async () => {
@@ -254,9 +218,9 @@ describe('IdentifyFromPhoto', () => {
     answer({ isPlant: true, candidates: [monstera], note: null });
     const onPhoto = vi.fn();
 
-    await choosePhoto(vi.fn(), onPhoto);
+    const { onIdentified } = await choosePhoto(vi.fn(), onPhoto);
 
-    await screen.findByRole('group', { name: 'Possible matches' });
+    await waitFor(() => expect(onIdentified).toHaveBeenCalled());
     expect(onPhoto).toHaveBeenCalledExactlyOnceWith(shrunk);
   });
 
