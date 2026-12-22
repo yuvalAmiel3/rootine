@@ -190,3 +190,15 @@ describe('App signing out', () => {
   });
 
 });
+
+describe('App scrolling', () => {
+  it('starts at the top of the next page, instead of keeping the scroll position of the page before', async () => {
+    signedInAs(testUser);
+    renderWithClient(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: /Monty/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Monty', level: 1 })).toBeVisible();
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+});
