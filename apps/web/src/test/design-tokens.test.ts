@@ -39,6 +39,9 @@ describe('design tokens', () => {
     ['primary', 'card'],
     ['primary', 'secondary'], // the active tab
     ['accent-foreground', 'accent'], // the "match" pill
+    ['foreground', 'accent'], // the plant card without a photo
+    ['muted-foreground', 'accent'],
+    ['primary', 'accent'], // its leaf (needs only 3:1, but it passes the stricter bar)
     ['secondary-foreground', 'secondary'],
     ['night-foreground', 'night'], // the identifying screen
   ])('text %s on %s has at least 4.5:1', (text, background) => {
