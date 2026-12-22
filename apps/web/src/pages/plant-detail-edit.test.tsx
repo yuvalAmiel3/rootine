@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { bedroom, samplePlants } from '@/test/fixtures';
+import { bedroom, makeRoom, sampleRooms, samplePlants } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import { PlantDetailPage } from './plant-detail-page';
@@ -82,6 +82,43 @@ describe('the plant menu and the edit sheet', () => {
   });
 });
 
+describe('the room chips in the edit sheet', () => {
+  it('is a radio group named "Room" with the plant\'s room chosen', async () => {
+    fakePlantServer();
+    renderDetail();
+    await openEdit();
+
+    const group = screen.getByRole('radiogroup', { name: 'Room' });
+    expect(within(group).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
+      'No room',
+      ...sampleRooms.map((r) => r.name),
+    ]);
+    expect(screen.getByRole('radio', { name: 'Living room' })).toBeChecked();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument(); // no <select> any more
+  });
+
+  it('"+ New room" creates a room, chooses it, and the plant is saved in it', async () => {
+    const { bodies } = fakePlantServer();
+    const rooms = [...sampleRooms];
+    const office = makeRoom({ id: '99999999-9999-4999-8999-999999999999', name: 'Office', plantCount: 0 });
+    server.use(
+      http.get('/api/rooms', () => HttpResponse.json({ items: rooms })),
+      http.post('/api/rooms', () => (rooms.push(office), HttpResponse.json({ room: office }, { status: 201 }))),
+    );
+    renderDetail();
+    const user = await openEdit();
+
+    await user.click(screen.getByRole('button', { name: '+ New room' }));
+    await user.type(screen.getByLabelText('New room name'), 'Office');
+    await user.click(screen.getByRole('button', { name: 'Add room' }));
+
+    expect(await screen.findByRole('radio', { name: 'Office' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(bodies).toEqual([{ nickname: 'Monty', roomId: office.id }]));
+  });
+});
+
 describe('editing a plant', () => {
   it('saves a new nickname and room, then shows them', async () => {
     const { bodies } = fakePlantServer();
@@ -91,7 +128,7 @@ describe('editing a plant', () => {
     const nickname = screen.getByLabelText('Nickname (optional)');
     await user.clear(nickname);
     await user.type(nickname, 'Big Monty');
-    await user.selectOptions(screen.getByLabelText('Room'), bedroom.id);
+    await user.click(screen.getByRole('radio', { name: bedroom.name }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('heading', { name: 'Big Monty' })).toBeVisible();
@@ -106,9 +143,9 @@ describe('editing a plant', () => {
     const user = await openEdit();
 
     expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Monty');
-    expect(screen.getByLabelText('Room')).toHaveValue(monty.roomId);
+    expect(screen.getByRole('radio', { name: 'Living room' })).toBeChecked();
 
-    await user.selectOptions(screen.getByLabelText('Room'), '');
+    await user.click(screen.getByRole('radio', { name: 'No room' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('No room', { selector: 'p' })).toBeVisible();

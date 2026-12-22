@@ -21,7 +21,7 @@ export function EditPlantSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="mx-auto w-full max-w-md rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
+        className="mx-auto max-h-[92svh] w-full max-w-md overflow-y-auto rounded-t-sheet pb-[env(safe-area-inset-bottom)]"
       >
         <SheetHeader>
           <SheetTitle className="text-lg">Edit <bdi>{plantDisplayName(plant)}</bdi></SheetTitle>
