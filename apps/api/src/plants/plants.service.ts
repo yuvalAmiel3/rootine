@@ -1,15 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { CreatePlantInput, ListPlantsQuery, Plant, UpdatePlantInput } from '@rootine/shared';
 import { isRecordNotFound } from '../common/prisma-errors';
+import { PhotoAttachService } from '../photos/photo-attach.service';
+import { pendingKey } from '../photos/photo-storage';
 import { PrismaService } from '../prisma/prisma.service';
-import { toPlantDto } from './plants.mapper';
+import { LATEST_PHOTO, toPlantDto } from './plants.mapper';
 
 // Safety cap until the list is paginated (a person's collection is tens of plants, not thousands).
 const MAX_LIST_SIZE = 200;
 
 @Injectable()
 export class PlantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly photos: PhotoAttachService,
+  ) {}
+
+  private readonly toDto = (plant: Parameters<typeof toPlantDto>[0]): Plant =>
+    toPlantDto(plant, (key) => this.photos.urlFor(key));
 
   async list(userId: string, query: ListPlantsQuery): Promise<Plant[]> {
     const { roomId, q } = query;
@@ -27,28 +35,47 @@ export class PlantsService {
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: MAX_LIST_SIZE,
+      include: LATEST_PHOTO,
     });
-    return plants.map(toPlantDto);
+    return plants.map(this.toDto);
   }
 
   async get(userId: string, id: string): Promise<Plant> {
     // One query for "exists" and "is yours": someone else's plant looks exactly like a missing one.
-    const plant = await this.prisma.plant.findFirst({ where: { id, userId } });
+    const plant = await this.prisma.plant.findFirst({ where: { id, userId }, include: LATEST_PHOTO });
     if (!plant) throw new NotFoundException('Plant not found');
-    return toPlantDto(plant);
+    return this.toDto(plant);
   }
 
   async create(userId: string, input: CreatePlantInput): Promise<Plant> {
     if (input.roomId) await this.assertOwnRoom(userId, input.roomId);
-    const plant = await this.prisma.plant.create({
-      data: {
-        userId,
-        nickname: input.nickname ?? null,
-        speciesLabel: input.speciesLabel,
-        roomId: input.roomId ?? null,
-      },
-    });
-    return toPlantDto(plant);
+    const { photoUpload } = input;
+    // The file is checked and copied first (storage is not part of the database transaction)...
+    const photo = photoUpload ? await this.photos.prepare(userId, photoUpload) : null;
+    try {
+      // ...then the plant, its first photo and the used-up upload are written together or not at all.
+      const plant = await this.prisma.$transaction(async (tx) => {
+        if (photoUpload) await this.photos.consume(tx, userId, photoUpload);
+        return tx.plant.create({
+          data: {
+            userId,
+            nickname: input.nickname ?? null,
+            speciesLabel: input.speciesLabel,
+            roomId: input.roomId ?? null,
+            ...(photo && {
+              photos: { create: { id: photo.photoId, userId, storageKey: photo.storageKey, source: 'identify' } },
+            }),
+          },
+          include: LATEST_PHOTO,
+        });
+      });
+      if (photoUpload) await this.photos.discard([pendingKey(userId, photoUpload)]);
+      return this.toDto(plant);
+    } catch (error) {
+      // Nothing was saved: remove the copy, so no file is left without a database row.
+      if (photo) await this.photos.discard([photo.storageKey]);
+      throw error;
+    }
   }
 
   async update(userId: string, id: string, input: UpdatePlantInput): Promise<Plant> {
@@ -63,8 +90,9 @@ export class PlantsService {
           speciesLabel: input.speciesLabel,
           roomId: input.roomId,
         },
+        include: LATEST_PHOTO,
       });
-      return toPlantDto(plant);
+      return this.toDto(plant);
     } catch (error) {
       if (isRecordNotFound(error)) throw new NotFoundException('Plant not found');
       throw error;

@@ -35,7 +35,7 @@ export interface StoredObjectInfo {
 }
 
 /** Where a photo lives for good once it is attached to a plant. Served publicly by CloudFront under /photos/*. */
-export const photoKey = (userId: string, uploadId: string) => `photos/${userId}/${uploadId}.jpg`;
+export const photoKey = (userId: string, photoId: string) => `photos/${userId}/${photoId}.jpg`;
 
 /** Uploads land here first; a lifecycle rule deletes them after a day unless they are attached. */
 export const pendingKey = (userId: string, uploadId: string) => `pending/${userId}/${uploadId}.jpg`;
