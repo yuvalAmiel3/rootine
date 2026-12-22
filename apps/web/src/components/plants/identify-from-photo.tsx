@@ -1,9 +1,8 @@
-import type { IdentificationCandidate, IdentificationResult } from '@rootine/shared';
+import type { IdentificationResult } from '@rootine/shared';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
-import { confidenceWord } from '@/lib/confidence';
 import { identifyPlant } from '@/lib/identify-api';
 import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
 import { IdentifyHowItWorks } from './identify-how-it-works';
@@ -25,8 +24,9 @@ function errorMessage(error: unknown): string {
 }
 
 // "Identify from photo" for the add-plant form. The photo is shrunk in the browser, sent to the API
-// and shown full screen with the scan animation (IdentifyingScreen) while the model works. Up to 3 candidates come back;
-// choosing one calls onPick with its name, which only pre-fills the Species field. Nothing is saved
+// and shown full screen with the scan animation (IdentifyingScreen) while the model works. When
+// there are candidates they go to the form with onIdentified (it shows the result sheet); an answer
+// without any ("not a plant", "could not tell") is shown here, above the form. Nothing is saved
 // here: onPhoto hands the photo to the form, which uploads it only when the plant is added.
 //
 // autoStart (the bottom nav's round button): try to open the photo picker as soon as the panel
@@ -34,11 +34,12 @@ function errorMessage(error: unknown): string {
 // mobile browsers). Then nothing opens, and the "Identify from photo" button has focus: one more
 // tap or Enter does it.
 export function IdentifyFromPhoto({
-  onPick,
+  onIdentified,
   onPhoto,
   autoStart = false,
 }: {
-  onPick: (species: string) => void;
+  /** The answer, when it has at least one candidate. */
+  onIdentified: (result: IdentificationResult) => void;
   /** The (shrunk) photo, once it has been identified, so the form can save it with the plant. */
   onPhoto?: (photo: Blob) => void;
   autoStart?: boolean;
@@ -77,8 +78,13 @@ export function IdentifyFromPhoto({
       setState({ status: 'working', preview });
       const result = await identifyPlant(photo, controller.signal);
       if (!controller.signal.aborted) {
-        setState({ status: 'done', result, preview });
         onPhoto?.(photo);
+        if (result.candidates.length > 0) {
+          setState({ status: 'idle' });
+          onIdentified(result);
+        } else {
+          setState({ status: 'done', result, preview });
+        }
       }
     } catch (error) {
       if (!controller.signal.aborted) setState({ status: 'error', message: errorMessage(error) });
@@ -87,11 +93,6 @@ export function IdentifyFromPhoto({
 
   function cancel() {
     abort.current?.abort();
-    setState({ status: 'idle' });
-  }
-
-  function pick(candidate: IdentificationCandidate) {
-    onPick(candidate.commonName);
     setState({ status: 'idle' });
   }
 
@@ -123,53 +124,23 @@ export function IdentifyFromPhoto({
       )}
       {state.status === 'done' && (
         <div className="grid gap-3">
-          {/* What the suggestions refer to: a header image, the candidates full width below it. */}
+          {/* What the answer refers to. */}
           <img src={state.preview} alt="Your photo" className="h-44 w-full rounded-lg object-cover" />
-          <Result result={state.result} onPick={pick} onDismiss={() => setState({ status: 'idle' })} />
+          <NoMatch result={state.result} />
         </div>
       )}
     </div>
   );
 }
 
-function Result({
-  result,
-  onPick,
-  onDismiss,
-}: {
-  result: IdentificationResult;
-  onPick: (candidate: IdentificationCandidate) => void;
-  onDismiss: () => void;
-}) {
-  if (result.candidates.length === 0) {
-    const lead = result.isPlant ? 'This looks like a plant, but I could not tell which.' : 'This does not look like a plant.';
-    return (
-      <Alert>
-        <AlertDescription>
-          {lead} {result.note} {result.isPlant ? 'Type the species below.' : 'Try another photo.'}
-        </AlertDescription>
-      </Alert>
-    );
-  }
+// "Not a plant" and "could not tell which": no candidates, so no result sheet.
+function NoMatch({ result }: { result: IdentificationResult }) {
+  const lead = result.isPlant ? 'This looks like a plant, but I could not tell which.' : 'This does not look like a plant.';
   return (
-    <div className="grid gap-2" role="group" aria-label="Possible matches">
-      {result.candidates.map((candidate) => (
-        <button
-          key={`${candidate.commonName}-${candidate.scientificName ?? ''}`}
-          type="button"
-          className="grid justify-items-start gap-0.5 rounded-lg border border-border p-3 text-left hover:bg-muted"
-          onClick={() => onPick(candidate)}
-        >
-          <span className="font-medium">{candidate.commonName}</span>
-          {candidate.scientificName && <span className="text-sm italic text-muted-foreground">{candidate.scientificName}</span>}
-          <span className="mt-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-            {confidenceWord(candidate.confidence)}
-          </span>
-        </button>
-      ))}
-      <Button type="button" variant="link" className="justify-self-start px-0" onClick={onDismiss}>
-        None of these, I'll type it
-      </Button>
-    </div>
+    <Alert>
+      <AlertDescription>
+        {lead} {result.note} {result.isPlant ? 'Type the species below.' : 'Try another photo.'}
+      </AlertDescription>
+    </Alert>
   );
 }

@@ -5,3 +5,9 @@ export function confidenceWord(confidence: number): string {
   if (confidence >= 0.5) return 'Likely'
   return 'Possible'
 }
+
+// The pill on the result sheet: "Very likely a match", "Likely a match", "Possible match".
+export function matchLabel(confidence: number): string {
+  const word = confidenceWord(confidence)
+  return word === 'Possible' ? 'Possible match' : `${word} a match`
+}
