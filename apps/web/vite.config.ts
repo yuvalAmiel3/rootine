@@ -15,6 +15,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Vitest empties CSS files. design-tokens.test.ts reads index.css as text to check its colors.
+    css: { include: [/index\.css/] },
   },
   server: {
     // Must match APP_ORIGIN in apps/api/.env: the API only accepts state-changing requests

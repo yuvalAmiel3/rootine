@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@hookform/resolvers": "^7.0.12",
     "@rootine/shared": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",

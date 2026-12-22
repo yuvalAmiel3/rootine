@@ -1,37 +1,43 @@
 @import 'tailwindcss';
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light only for now; dark mode comes with the real design. */
+  /* Light only for now. The visual language follows docs/design/rootine-redesign-sketch.webp;
+     the values were sampled from it. Text colors are checked against their backgrounds by
+     src/test/design-tokens.test.ts. */
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #171917; /* ink */
-  --card: #ffffff;
-  --card-foreground: #171917;
+  --background: #f4f8f0; /* the page: a very light green */
+  --foreground: #151e17; /* ink */
+  --card: #ffffff; /* cards, fields, the nav pill */
+  --card-foreground: #151e17;
   --popover: #ffffff;
-  --popover-foreground: #171917;
-  --primary: #2f6b48; /* green */
+  --popover-foreground: #151e17;
+  --primary: #1f4d36; /* deep green: the main button, links, focus */
   --primary-foreground: #ffffff;
-  --secondary: #f5f7f4; /* soft */
-  --secondary-foreground: #171917;
-  --muted: #f5f7f4;
-  --muted-foreground: #6b706a; /* muted: 5.1:1 on white */
-  --accent: #eaf2ec; /* green-soft */
-  --accent-foreground: #2f6b48;
+  --secondary: #e6eee7; /* soft green: the active tab, quiet buttons */
+  --secondary-foreground: #151e17;
+  --muted: #e6eee7;
+  --muted-foreground: #5a6159; /* secondary text: 5.9:1 on the page, 6.4:1 on white */
+  --accent: #ddf0e3; /* the "match" pill and other small highlights */
+  --accent-foreground: #1a3125;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #e8ebe7; /* line: dividers and cards */
-  --input: #8a8f88; /* input borders need 3:1 on white; this is 3.3:1 */
-  --ring: #2f6b48;
+  --border: #dfe6dc; /* dividers and card edges */
+  --input: #858c82; /* field borders need 3:1 against the page and against white */
+  --ring: #1f4d36;
+  /* Used by the identifying screen (a dark, full-screen view). */
+  --night: #17241a;
+  --night-foreground: #f4f8f0;
+  --scan: #a7cdab; /* the scan line */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.8125rem; /* 13px */
+  --radius: 1rem; /* 16px: fields and buttons; the others below scale from it */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -44,7 +50,16 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  /* The look's own tokens: rounded-card, rounded-sheet, spacing "tap" and "screen". */
+  --color-night: var(--night);
+  --color-night-foreground: var(--night-foreground);
+  --color-scan: var(--scan);
+  --radius-card: 1.625rem; /* 26px: photo cards, tiles */
+  --radius-sheet: 1.75rem; /* 28px: the sheet over a photo, bottom sheets */
+  --spacing-tap: 2.75rem; /* 44px: the smallest size of anything you tap */
+  --spacing-screen: 1.25rem; /* 20px: the side margin of every screen */
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -119,6 +134,16 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Makes the touch area of a small element (a text link) 44px tall without changing its layout. */
+@utility tap-expand {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(max(0px, var(--spacing-tap) - 100%) / -2) 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -131,8 +156,8 @@
   }
 }
 /* Loading screen shown while the session check runs (components/brand/splash-screen.tsx).
-   Colors come from the theme: --primary is the brand green (#2f6b48), --accent the soft green
-   (#eaf2ec). Everything animated is switched off under prefers-reduced-motion. */
+   Colors come from the theme: --primary is the brand green (#1f4d36), --accent the soft green
+   (#ddf0e3). Everything animated is switched off under prefers-reduced-motion. */
 .splash {
   position: fixed;
   inset: 0;
