@@ -31,7 +31,7 @@ describe('HomePage "+ New room" chip', () => {
     await user.type(screen.getByLabelText('New room name'), 'Office');
     await user.click(screen.getByRole('button', { name: 'Add room' }));
 
-    expect(await screen.findByRole('button', { name: 'Office (0)' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Office · 0' })).toBeVisible();
     expect(screen.queryByLabelText('New room name')).not.toBeInTheDocument();
   });
 
