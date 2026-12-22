@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
+import { AvatarLink } from '@/components/layout/avatar-link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyPlants } from '@/components/plants/empty-plants';
@@ -10,6 +11,8 @@ import { PlantSearch } from '@/components/plants/plant-search';
 import { PlantsSummary } from '@/components/plants/plants-summary';
 import { PlantsSkeleton } from '@/components/plants/plants-skeleton';
 import { RoomChips } from '@/components/plants/room-chips';
+import { useMe } from '@/lib/auth';
+import { dateLabel, greeting } from '@/lib/greeting';
 import { usePlants, useRooms } from '@/lib/plants';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
@@ -61,6 +64,8 @@ export function HomePage() {
     setText(q);
   }, [q]);
 
+  const user = useMe().data;
+  const now = new Date();
   const plants = usePlants({ roomId, q: q || undefined });
   const rooms = useRooms();
   const roomNames = new Map(rooms.data?.map((room) => [room.id, room.name]));
@@ -74,21 +79,33 @@ export function HomePage() {
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <header className="flex items-start justify-between gap-3 pt-4">
         <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Your plants</h1>
-          <PlantsSummary />
+          <p className="text-sm font-medium text-muted-foreground">{dateLabel(now)}</p>
+          <p className="text-3xl leading-tight font-extrabold tracking-tight">
+            {greeting(now, user?.displayName)}
+          </p>
+        </div>
+        {user && <AvatarLink user={user} />}
+      </header>
+
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="text-xl font-extrabold tracking-tight">Your jungle</h1>
+        <PlantsSummary />
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <PlantSearch value={text} onChange={setText} />
         </div>
         <Link
           to="/plants/new"
           aria-label="Add plant"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-card text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <Plus className="size-6" aria-hidden="true" />
+          <Plus className="size-5" aria-hidden="true" />
         </Link>
       </div>
-
-      <PlantSearch value={text} onChange={setText} />
       <RoomChips
         rooms={rooms.data ?? []}
         selectedRoomId={roomId}
@@ -122,7 +139,7 @@ export function HomePage() {
       {plants.isSuccess && plants.data.length > 0 && (
         <ul
           className={cn(
-            'grid grid-cols-2 gap-x-4 gap-y-6 transition-opacity',
+            'grid grid-cols-2 gap-3 transition-opacity',
             plants.isPlaceholderData && 'opacity-60',
           )}
         >

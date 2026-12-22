@@ -18,10 +18,11 @@ function Chip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'h-tap shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'h-tap shrink-0 rounded-full border px-4 text-sm font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        // Selected is the dark ink pill of the sketch; the others are white.
         selected
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-background text-foreground hover:bg-muted',
+          ? 'border-foreground bg-foreground text-background'
+          : 'border-border bg-card text-foreground hover:bg-secondary',
       )}
     >
       {children}
@@ -29,7 +30,7 @@ function Chip({
   );
 }
 
-// "All" plus one chip per room, written like "Living room (3)". Scrolls sideways when full:
+// "All" plus one chip per room, written like "Living room · 3". Scrolls sideways when full:
 // no scrollbar, and a fade on the right edge while there is more to see.
 export function RoomChips({
   rooms,
@@ -72,7 +73,7 @@ export function RoomChips({
               selected={room.id === selectedRoomId}
               onClick={() => onSelect(room.id)}
             >
-              {room.name} ({room.plantCount})
+              {room.name} · {room.plantCount}
             </Chip>
           ))}
           <Chip selected={addingRoom} onClick={() => setAddingRoom((open) => !open)}>

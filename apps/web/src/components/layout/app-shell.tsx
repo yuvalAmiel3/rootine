@@ -1,26 +1,24 @@
 import type { User } from '@rootine/shared';
-import { Link, Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { Brand } from '@/components/auth/brand';
+import { AvatarLink } from './avatar-link';
 import { BottomNav } from './bottom-nav';
 
-// Header with the avatar, the page, and the bottom nav. Wraps the main tabs (home, check, ask).
+// The page, the bottom nav and, on the tabs other than Home, a header with the brand and the
+// avatar. Home has its own greeting header (with the avatar), so the shell leaves it out there.
 export function AppShell({ user }: { user: User }) {
-  const initial = (user.displayName ?? user.email).charAt(0).toUpperCase();
+  const onHome = useLocation().pathname === '/';
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col">
-      <header className="flex items-center justify-between px-5 py-4">
-        <Brand />
-        <Link
-          to="/profile"
-          aria-label="Open profile"
-          className="flex size-tap items-center justify-center rounded-full bg-muted text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          {initial}
-        </Link>
-      </header>
+      {!onHome && (
+        <header className="flex items-center justify-between px-screen py-4">
+          <Brand />
+          <AvatarLink user={user} />
+        </header>
+      )}
       {/* Bottom padding keeps the last row clear of the floating nav (about 6rem tall, plus its offset). */}
-      <main className="flex-1 px-5 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+      <main className="flex-1 px-screen pb-[calc(8rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
       <BottomNav />
