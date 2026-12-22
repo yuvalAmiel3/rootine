@@ -115,7 +115,7 @@ describe('editing a plant', () => {
     expect(bodies).toEqual([{ nickname: 'Monty', roomId: null }]);
   });
 
-  it('does not send an empty nickname', async () => {
+  it('clears the nickname with null when the field is emptied (the nickname is optional)', async () => {
     const { bodies } = fakePlantServer();
     renderDetail();
     const user = await openEdit();
@@ -123,8 +123,7 @@ describe('editing a plant', () => {
     await user.clear(screen.getByLabelText('Nickname'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Enter a nickname')).toBeVisible();
-    expect(bodies).toEqual([]);
+    await waitFor(() => expect(bodies).toEqual([{ nickname: null, roomId: monty.roomId }]));
   });
 
   it('Cancel throws the changes away', async () => {
