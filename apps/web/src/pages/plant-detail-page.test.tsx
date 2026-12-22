@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { makePlant } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
@@ -20,6 +20,130 @@ const renderDetail = (route: string | string[]) =>
     </Routes>,
     { route },
   );
+
+// Lets a test act like the browser's Back button or the back gesture, and see the location.
+let navigateFromOutside: NavigateFunction = () => {};
+let currentLocation: ReturnType<typeof useLocation> | undefined;
+function RouterProbe() {
+  navigateFromOutside = useNavigate();
+  currentLocation = useLocation();
+  return null;
+}
+const renderWithPhoto = (photoUrl: string | null = '/p.jpg') => {
+  server.use(
+    http.get('/api/plants/:id', () =>
+      HttpResponse.json({ plant: makePlant({ nickname: 'Monty', speciesLabel: 'Monstera', photoUrl }) }),
+    ),
+  );
+  return renderWithClient(
+    <>
+      <RouterProbe />
+      <Routes>
+        <Route path="/plants/:id" element={<PlantDetailPage />} />
+      </Routes>
+    </>,
+    { route: '/plants/plant-1' },
+  );
+};
+const viewer = () => screen.queryByRole('dialog', { name: 'Photo of Monty' });
+
+describe('PlantDetailPage hero', () => {
+  it('is 60% of the screen tall, with the sheet overlapping its bottom edge with a rounded top', async () => {
+    renderWithPhoto();
+    const photo = await screen.findByRole('img', { name: 'Monty, Monstera' });
+
+    expect(photo).toHaveClass('h-[60svh]', 'w-full', 'object-cover');
+    expect(screen.getByRole('main')).toHaveClass('-mt-6', 'rounded-t-sheet');
+  });
+
+  it('is as tall for a plant without a photo (the leaf tile), and has nothing to open', async () => {
+    renderWithPhoto(null);
+    await screen.findByRole('heading', { name: 'Monty' });
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View photo full screen' })).not.toBeInTheDocument();
+    expect(document.querySelector('.h-\\[60svh\\]')).toBeInTheDocument();
+  });
+});
+
+describe('PlantDetailPage full-screen photo', () => {
+  it('opens from the photo as a dialog named after the plant, with the whole photo uncropped on black', async () => {
+    renderWithPhoto();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'View photo full screen' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Photo of Monty' });
+    const big = dialog.querySelector('img')!;
+    expect(big).toHaveAttribute('src', '/p.jpg');
+    expect(big).toHaveClass('object-contain', 'size-full'); // all of it, never cropped
+    expect(big).not.toHaveClass('object-cover');
+    expect(dialog).toHaveClass('fixed', 'inset-0', 'bg-black');
+    expect(within(dialog).getByRole('button', { name: 'Close photo' })).toBeVisible();
+  });
+
+  it('also opens for a stock image (the plant has a photo address)', async () => {
+    renderWithPhoto('/demo/monstera.jpg');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'View photo full screen' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Photo of Monty' })).toBeVisible();
+  });
+
+  it('closes with the close button, and focus goes back to the photo', async () => {
+    renderWithPhoto();
+    const user = userEvent.setup();
+    const trigger = await screen.findByRole('button', { name: 'View photo full screen' });
+    await user.click(trigger);
+
+    await user.click(await screen.findByRole('button', { name: 'Close photo' }));
+
+    await waitFor(() => expect(viewer()).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'View photo full screen' })).toHaveFocus();
+  });
+
+  it('closes with Escape, and focus goes back to the photo', async () => {
+    renderWithPhoto();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'View photo full screen' }));
+    await screen.findByRole('dialog', { name: 'Photo of Monty' });
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(viewer()).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'View photo full screen' })).toHaveFocus();
+  });
+
+  it('closes with the back gesture or Back button, and stays on the plant page', async () => {
+    renderWithPhoto();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'View photo full screen' }));
+    await screen.findByRole('dialog', { name: 'Photo of Monty' });
+    expect(currentLocation!.pathname).toBe('/plants/plant-1');
+
+    act(() => void navigateFromOutside(-1));
+
+    await waitFor(() => expect(viewer()).not.toBeInTheDocument());
+    expect(currentLocation!.pathname).toBe('/plants/plant-1'); // Back closed the photo, it did not leave the plant
+    expect(screen.getByRole('heading', { name: 'Monty' })).toBeVisible();
+  });
+
+  it('is its own history entry, which the close button takes back, so the history does not fill up', async () => {
+    renderWithPhoto();
+    const user = userEvent.setup();
+    const before = currentLocation!.key;
+    await user.click(await screen.findByRole('button', { name: 'View photo full screen' }));
+    await screen.findByRole('dialog', { name: 'Photo of Monty' });
+    expect(currentLocation!.state).toEqual({ photo: true });
+    expect(currentLocation!.key).not.toBe(before);
+
+    await user.click(screen.getByRole('button', { name: 'Close photo' }));
+
+    await waitFor(() => expect(currentLocation!.state).toBeNull());
+    expect(currentLocation!.key).toBe(before); // stepped back to the same entry, not pushed another
+  });
+});
 
 describe('PlantDetailPage', () => {
   it('shows the plant: species, nickname and room', async () => {
