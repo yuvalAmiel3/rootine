@@ -63,7 +63,8 @@ model Plant {
   // Deleting a room keeps its plants; they just end up with no room.
   roomId       String?  @map("room_id")
   room         Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  nickname     String
+  // Optional. Null when the user gave none; it is never filled in from speciesLabel.
+  nickname     String?
   // Free text for now; a plant_types table comes with the identification feature.
   speciesLabel String   @map("species_label")
   // Always null until real uploads (S3) exist.
