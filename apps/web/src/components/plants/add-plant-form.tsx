@@ -9,10 +9,9 @@ import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { uploadPhoto } from '@/lib/photos-api';
 import { useCreatePlant } from '@/lib/plants';
-import { CreateRoom } from './create-room';
 import { IdentifyFromPhoto } from './identify-from-photo';
 import { IdentifyResult } from './identify-result';
-import { RoomPicker } from './room-picker';
+import { RoomField } from './room-field';
 import { SavedPhoto } from './saved-photo';
 
 // The API's own messages for these already say what to do next.
@@ -46,7 +45,6 @@ export function AddPlantForm({
   onResultChange?: (showing: boolean) => void;
 }) {
   const create = useCreatePlant();
-  const [addingRoom, setAddingRoom] = useState(false);
   // The photo used for identification, saved with the plant unless the user takes it back. It is
   // uploaded when the form is sent, not before: nothing is stored for a plant that is never added.
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -105,31 +103,7 @@ export function AddPlantForm({
     rooms === undefined ? (
       <div role="status" aria-label="Loading your rooms" className="h-20 animate-pulse rounded-xl bg-muted" />
     ) : (
-      // Controlled, not registered: a room just created is selected before its chip has rendered.
-      <RoomPicker
-        rooms={rooms}
-        value={roomId}
-        onChange={(id) => setValue('roomId', id)}
-        after={
-          addingRoom ? (
-            <CreateRoom
-              onCancel={() => setAddingRoom(false)}
-              onCreated={(room) => {
-                setValue('roomId', room.id);
-                setAddingRoom(false);
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAddingRoom(true)}
-              className="flex h-tap w-fit items-center rounded-full border border-dashed border-input px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              + New room
-            </button>
-          )
-        }
-      />
+      <RoomField rooms={rooms} value={roomId} onChange={(id) => setValue('roomId', id)} />
     );
 
   const submitButton = (

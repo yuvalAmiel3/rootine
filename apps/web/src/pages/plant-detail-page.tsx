@@ -1,20 +1,20 @@
 import { plantDisplayName } from '@rootine/shared';
 import { MapPin } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
 import { DeletePlantDialog } from '@/components/plants/delete-plant-dialog';
 import { EditPlantSheet } from '@/components/plants/edit-plant-sheet';
 import { PlantMenu } from '@/components/plants/plant-menu';
-import { PlantPhoto } from '@/components/plants/plant-photo';
+import { PlantHero } from '@/components/plants/plant-hero';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { usePlant, useRooms } from '@/lib/plants';
 import { cn } from '@/lib/utils';
 
-// No bottom nav here, like the prototype: the photo fills the top, a back arrow floats on its left
-// and the "..." menu on its right.
+// No bottom nav here: the photo fills the top (60% of the screen), a back arrow floats on its left
+// and the "..." menu on its right, and the text sits on a rounded sheet over the photo's lower edge.
 function Frame({
   hero,
   action,
@@ -29,19 +29,19 @@ function Frame({
       {/* The same centered column as Home; the photo spans that column's full width. */}
       <div className="relative">
         {hero}
-        <BackButton className="absolute top-4 left-4" />
+        <BackButton className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4" />
         {action}
       </div>
       {/* The text sits on a rounded panel that overlaps the bottom of the photo. */}
-      <main className="relative -mt-6 grid grid-cols-1 gap-6 rounded-t-3xl bg-background px-6 pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.18)]">
+      <main className="relative -mt-6 grid grid-cols-1 gap-6 rounded-t-sheet bg-background px-screen pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.18)]">
         {children}
       </main>
     </div>
   );
 }
 
-const heroClass = 'aspect-[4/3] w-full';
-const emptyHero = <div className={`${heroClass} bg-muted`} />;
+// Same height as the photo, so the page does not jump when the plant has loaded.
+const emptyHero = <div className="h-[60svh] max-h-[40rem] min-h-72 w-full bg-muted" />;
 
 export function PlantDetailPage() {
   const { id = '' } = useParams();
@@ -49,6 +49,12 @@ export function PlantDetailPage() {
   const rooms = useRooms();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // The full-screen photo is a history entry of its own (state.photo), so the back gesture or the
+  // browser's Back closes it instead of leaving the plant. Closing by button or Escape steps back
+  // the same entry, so the history does not fill up with open-close pairs.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const viewingPhoto = (location.state as { photo?: boolean } | null)?.photo === true;
 
   if (plant.isPending) {
     return (
@@ -94,10 +100,20 @@ export function PlantDetailPage() {
 
   return (
     <Frame
-      hero={<PlantPhoto plant={plant.data} className={heroClass} />}
+      hero={
+        <PlantHero
+          plant={plant.data}
+          open={viewingPhoto}
+          onOpenChange={(open) =>
+            void (open
+              ? navigate(location.pathname + location.search, { state: { photo: true } })
+              : navigate(-1))
+          }
+        />
+      }
       action={
         <PlantMenu
-          className="absolute top-4 right-4"
+          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4"
           onEdit={() => setEditing(true)}
           onDelete={() => setConfirmingDelete(true)}
         />
@@ -110,13 +126,13 @@ export function PlantDetailPage() {
             <bdi>{plant.data.speciesLabel}</bdi>
           </span>
         )}
-        <h1 className="text-4xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">
+        <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere]">
           <bdi>{name}</bdi>
         </h1>
         <p
           className={cn(
-            'mt-1 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium [overflow-wrap:anywhere]',
-            plant.data.roomId ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+            'mt-1 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold [overflow-wrap:anywhere]',
+            plant.data.roomId ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground',
           )}
         >
           <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
