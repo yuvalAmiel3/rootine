@@ -48,6 +48,13 @@ const envSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   PHOTOS_DIR: z.string().trim().min(1).default('.photos'),
+  // Where saved photos are shown from. Empty means the same site (CloudFront serves /photos/*); set a
+  // full origin, e.g. https://photos.example.com, to move them to their own domain without touching data.
+  PHOTOS_BASE_URL: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\/+$/, ''))
+    .default(''),
   // Uploads handed out per rolling 24 hours: per signed-in user; for the shared demo account per
   // session, plus one cap for all demo sessions together.
   PHOTO_UPLOADS_PER_DAY: positiveInt(20),

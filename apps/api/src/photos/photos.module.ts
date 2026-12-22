@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { ENV, type Env } from '../config/env';
 import { createPhotoStorage } from './create-photo-storage';
 import { DevPhotosController } from './dev-photos.controller';
+import { PhotoAttachService } from './photo-attach.service';
 import { PHOTO_STORAGE } from './photo-storage';
 import { PhotoUploadService } from './photo-upload.service';
 import { PhotoUploadsController } from './photo-uploads.controller';
@@ -10,7 +11,7 @@ import { PhotoUploadsController } from './photo-uploads.controller';
 @Module({
   imports: [AuthModule],
   controllers: [PhotoUploadsController, DevPhotosController],
-  providers: [PhotoUploadService, { provide: PHOTO_STORAGE, inject: [ENV], useFactory: (env: Env) => createPhotoStorage(env) }],
-  exports: [PHOTO_STORAGE],
+  providers: [PhotoUploadService, PhotoAttachService, { provide: PHOTO_STORAGE, inject: [ENV], useFactory: (env: Env) => createPhotoStorage(env) }],
+  exports: [PHOTO_STORAGE, PhotoAttachService],
 })
 export class PhotosModule {}

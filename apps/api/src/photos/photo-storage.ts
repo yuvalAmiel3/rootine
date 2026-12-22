@@ -19,7 +19,23 @@ export interface PhotoStorage {
   readonly kind: 's3' | 'local';
   /** Permission for the browser to store one JPEG (up to MAX_UPLOAD_BYTES) at `key`. */
   createUpload(key: string): Promise<PresignedUpload>;
+  /** The first bytes and the size of the object at `key`, or null if there is none. */
+  inspect(key: string): Promise<StoredObjectInfo | null>;
+  copy(fromKey: string, toKey: string): Promise<void>;
+  /** Deletes the objects; keys that do not exist are not an error. */
+  remove(keys: string[]): Promise<void>;
+  /** The address the web app uses to show the photo stored at `key`. */
+  urlFor(key: string): string;
 }
+
+export interface StoredObjectInfo {
+  size: number;
+  /** Enough bytes to recognise the file type (the first 12). */
+  firstBytes: Buffer;
+}
+
+/** Where a photo lives for good once it is attached to a plant. Served publicly by CloudFront under /photos/*. */
+export const photoKey = (userId: string, photoId: string) => `photos/${userId}/${photoId}.jpg`;
 
 /** Uploads land here first; a lifecycle rule deletes them after a day unless they are attached. */
 export const pendingKey = (userId: string, uploadId: string) => `pending/${userId}/${uploadId}.jpg`;

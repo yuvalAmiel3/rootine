@@ -27,7 +27,8 @@ export type RoomListResponse = z.infer<typeof roomListResponseSchema>;
 
 // ---- Plants ----
 
-// photoUrl is deliberately not accepted as input: it is always null until real uploads exist.
+// photoUrl is the newest photo's address (or a stock image for demo plants). It is never accepted as
+// input: photos come in through uploads.
 export const plantSchema = z.object({
   id: z.string(),
   roomId: z.string().nullable(),
@@ -50,17 +51,23 @@ const nickname = z
   .nullable()
   .transform((value) => value || null);
 
-export const createPlantSchema = z.object({
+const plantFields = z.object({
   nickname: nickname.optional(),
   speciesLabel: name(60, 'species'),
   // Must be one of the caller's own rooms; the API answers 404 for anyone else's.
   roomId: z.uuid().nullable().optional(),
 });
+
+export const createPlantSchema = plantFields.extend({
+  // The id from POST /api/photo-uploads, once the photo has been sent to storage. It becomes the
+  // plant's first photo. Photos are not accepted as a URL: only uploads the API issued to this user.
+  photoUpload: z.uuid().optional(),
+});
 export type CreatePlantInput = z.infer<typeof createPlantSchema>;
 
 // PATCH: every field optional. `roomId: null` takes the plant out of its room, `nickname: null`
 // removes the nickname.
-export const updatePlantSchema = createPlantSchema
+export const updatePlantSchema = plantFields
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field to change' });
 export type UpdatePlantInput = z.infer<typeof updatePlantSchema>;
