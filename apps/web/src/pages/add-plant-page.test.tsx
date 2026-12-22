@@ -189,12 +189,45 @@ describe('creating a room from the add form', () => {
   });
 });
 
+const UPLOAD_ID = '0f8e1c1e-5a39-4a43-9b4b-0a1b2c3d4e5f';
+const STORAGE = 'https://rootine-photos.s3.eu-central-1.amazonaws.com/';
+
+// A fake photo storage: POST /api/photo-uploads hands out permission, and the storage address
+// accepts the file. 'permissions' and 'stored' count the calls; refuse makes the API answer 429.
+function fakePhotoUpload({ refuse = false } = {}) {
+  const calls = { permissions: 0, stored: 0 };
+  server.use(
+    http.post('/api/photo-uploads', () => {
+      calls.permissions++;
+      if (refuse) return HttpResponse.json({ message: "You've reached today's photo upload limit." }, { status: 429 });
+      return HttpResponse.json({ uploadId: UPLOAD_ID, url: STORAGE, fields: { key: 'pending/u/x.jpg' } }, { status: 201 });
+    }),
+    http.post(STORAGE, () => (calls.stored++, new HttpResponse(null, { status: 204 }))),
+  );
+  return calls;
+}
+
+const identifiedAs = (name: string) =>
+  server.use(
+    http.post('/api/plants/identify', () =>
+      HttpResponse.json({ isPlant: true, candidates: [{ commonName: name, scientificName: null, confidence: 0.9 }], note: null }),
+    ),
+  );
+
+// Picks a photo and chooses the candidate: the form now holds the photo.
+async function identify(user: ReturnType<typeof userEvent.setup>, name: string) {
+  identifiedAs(name);
+  await user.upload(await screen.findByLabelText('Photo to identify'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+  await user.click(await screen.findByRole('button', { name: new RegExp(name) }));
+}
+
 describe('AddPlantPage: identify from photo', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('pre-fills only the Species field with the chosen candidate; nothing is saved until Add', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
     const bodies = fakeCreatePlant();
+    fakePhotoUpload();
     server.use(
       http.post('/api/plants/identify', () =>
         HttpResponse.json({
@@ -218,6 +251,141 @@ describe('AddPlantPage: identify from photo', () => {
     await user.click(screen.getByRole('button', { name: 'Add plant' }));
     await screen.findByText('Plant page');
     expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
+  });
+});
+
+describe('AddPlantPage: saving the photo with the plant', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubUrls = () =>
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+
+  it('shows the identified photo as the one that will be saved', async () => {
+    stubUrls();
+    const user = userEvent.setup();
+    renderAdd();
+
+    await identify(user, 'Swiss cheese plant');
+
+    expect(screen.getByAltText('Photo to save with your plant')).toBeVisible();
+    expect(screen.getByText('This photo will be saved with your plant.')).toBeVisible();
+  });
+
+  it('uploads the photo only when the plant is added, then sends the upload id with the plant', async () => {
+    stubUrls();
+    const bodies = fakeCreatePlant();
+    const calls = fakePhotoUpload();
+    const user = userEvent.setup();
+    renderAdd();
+    await identify(user, 'Swiss cheese plant');
+    expect(calls).toEqual({ permissions: 0, stored: 0 }); // identifying alone stores nothing
+
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(calls).toEqual({ permissions: 1, stored: 1 });
+    expect(bodies).toEqual([{ nickname: null, speciesLabel: 'Swiss cheese plant', roomId: null, photoUpload: UPLOAD_ID }]);
+  });
+
+  it('"Don\'t save the photo" adds the plant without uploading anything', async () => {
+    stubUrls();
+    const bodies = fakeCreatePlant();
+    const calls = fakePhotoUpload();
+    const user = userEvent.setup();
+    renderAdd();
+    await identify(user, 'Swiss cheese plant');
+
+    await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
+    expect(screen.queryByAltText('Photo to save with your plant')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(calls).toEqual({ permissions: 0, stored: 0 });
+    expect(bodies[0]).not.toHaveProperty('photoUpload');
+  });
+
+  it('does not touch photo storage for a plant added by hand', async () => {
+    const bodies = fakeCreatePlant();
+    const calls = fakePhotoUpload();
+    const user = userEvent.setup();
+    renderAdd();
+
+    await fill(user, 'Fernie', 'Boston fern');
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(calls).toEqual({ permissions: 0, stored: 0 });
+    expect(bodies[0]).not.toHaveProperty('photoUpload');
+  });
+
+  it('when the photo cannot be saved it says why, does not add the plant, and lets the user go on without the photo', async () => {
+    stubUrls();
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload({ refuse: true });
+    const user = userEvent.setup();
+    renderAdd();
+    await identify(user, 'Swiss cheese plant');
+
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("You've reached today's photo upload limit.");
+    expect(bodies).toEqual([]);
+    expect(screen.queryByText('Plant page')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add plant' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty('photoUpload');
+  });
+
+  it('a failed save does not upload the photo again on retry, and uses the same upload', async () => {
+    stubUrls();
+    const bodies: Record<string, unknown>[] = [];
+    let attempts = 0;
+    server.use(
+      http.post('/api/plants', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        if (++attempts === 1) return HttpResponse.json({ message: 'boom' }, { status: 500 });
+        return HttpResponse.json({ plant: makePlant({ id: 'p-new', ...body }) }, { status: 201 });
+      }),
+    );
+    const calls = fakePhotoUpload();
+    const user = userEvent.setup();
+    renderAdd();
+    await identify(user, 'Swiss cheese plant');
+
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    expect(await screen.findByText('Could not add the plant. Please try again.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(calls).toEqual({ permissions: 1, stored: 1 });
+    expect(bodies.map((b) => b.photoUpload)).toEqual([UPLOAD_ID, UPLOAD_ID]);
+  });
+
+  it('uploads the photo again when the API refused the upload (it cannot be reused)', async () => {
+    stubUrls();
+    let attempts = 0;
+    server.use(
+      http.post('/api/plants', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        if (++attempts === 1) return HttpResponse.json({ message: 'Photo upload not found' }, { status: 404 });
+        return HttpResponse.json({ plant: makePlant({ id: 'p-new', ...body }) }, { status: 201 });
+      }),
+    );
+    const calls = fakePhotoUpload();
+    const user = userEvent.setup();
+    renderAdd();
+    await identify(user, 'Swiss cheese plant');
+
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await screen.findByText('Could not add the plant. Please try again.');
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(calls).toEqual({ permissions: 2, stored: 2 });
   });
 });
 
