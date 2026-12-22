@@ -19,6 +19,8 @@ model User {
   rooms               Room[]
   plants              Plant[]
   identificationUsage IdentificationUsage[]
+  plantPhotos         PlantPhoto[]
+  photoUploads        PhotoUpload[]
 
   @@map("users")
 }
@@ -55,22 +57,23 @@ model Room {
 }
 
 model Plant {
-  id           String   @id @default(uuid())
+  id           String       @id @default(uuid())
   // Kept on the plant (not only via the room) so ownership is one `WHERE user_id = ?`,
   // and plants without a room still have an owner.
-  userId       String   @map("user_id")
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String       @map("user_id")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Deleting a room keeps its plants; they just end up with no room.
-  roomId       String?  @map("room_id")
-  room         Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  roomId       String?      @map("room_id")
+  room         Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   // Optional. Null when the user gave none; it is never filled in from speciesLabel.
   nickname     String?
   // Free text for now; a plant_types table comes with the identification feature.
-  speciesLabel String   @map("species_label")
+  speciesLabel String       @map("species_label")
   // Always null until real uploads (S3) exist.
-  photoUrl     String?  @map("photo_url")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+  photoUrl     String?      @map("photo_url")
+  photos       PlantPhoto[]
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([roomId])
@@ -91,4 +94,47 @@ model IdentificationUsage {
   @@index([sessionId, createdAt])
   @@index([createdAt])
   @@map("identification_usage")
+}
+
+// Where a photo came from: the identification flow today, the plant diary later.
+enum PhotoSource {
+  identify
+  diary
+
+  @@map("photo_source")
+}
+
+// A photo of a plant. A plant has many over time; the newest by takenAt is the one shown.
+// Only the storage key is kept: the API builds the URL, so moving to another domain changes no data.
+model PlantPhoto {
+  id         String      @id @default(uuid())
+  plantId    String      @map("plant_id")
+  plant      Plant       @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  userId     String      @map("user_id")
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey String      @unique @map("storage_key")
+  source     PhotoSource
+  takenAt    DateTime    @default(now()) @map("taken_at")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([plantId, takenAt(sort: Desc)])
+  @@index([userId])
+  @@map("plant_photos")
+}
+
+// One row per upload the API handed out. It is the quota counter, and the record that lets the API
+// check, when a photo is attached to a plant, that the upload was issued to that user.
+model PhotoUpload {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId  String    @map("session_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  // Set when the upload is attached to a plant; an upload can be used once.
+  consumedAt DateTime? @map("consumed_at")
+
+  @@index([userId, createdAt])
+  @@index([sessionId, createdAt])
+  @@index([createdAt])
+  @@map("photo_uploads")
 }

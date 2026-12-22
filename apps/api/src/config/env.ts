@@ -38,6 +38,21 @@ const envSchema = z.object({
   IDENTIFY_PER_DAY: positiveInt(20),
   IDENTIFY_DEMO_SESSION_DAILY: positiveInt(5),
   IDENTIFY_DEMO_DAILY_CAP: positiveInt(30),
+
+  NODE_ENV: z.string().optional(),
+  // Photo storage. With a bucket, photos go to S3. Without one, outside production, they go to a
+  // folder on disk (PHOTOS_DIR). In production without a bucket the upload endpoint answers 503.
+  PHOTOS_BUCKET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  PHOTOS_DIR: z.string().trim().min(1).default('.photos'),
+  // Uploads handed out per rolling 24 hours: per signed-in user; for the shared demo account per
+  // session, plus one cap for all demo sessions together.
+  PHOTO_UPLOADS_PER_DAY: positiveInt(20),
+  PHOTO_DEMO_SESSION_DAILY: positiveInt(3),
+  PHOTO_DEMO_DAILY_CAP: positiveInt(30),
 });
 
 export type Env = z.infer<typeof envSchema>;
