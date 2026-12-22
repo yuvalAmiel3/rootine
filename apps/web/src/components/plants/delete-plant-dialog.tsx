@@ -40,7 +40,7 @@ export function DeletePlantDialog({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete {plantDisplayName(plant)}?</DialogTitle>
+          <DialogTitle>Delete <bdi>{plantDisplayName(plant)}</bdi>?</DialogTitle>
           <DialogDescription>This removes the plant for good. It cannot be undone.</DialogDescription>
         </DialogHeader>
         {remove.isError && (

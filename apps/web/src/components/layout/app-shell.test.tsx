@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { testUser } from '@/test/handlers';
 import { kitchen } from '@/test/fixtures';
+import { hello } from '@/test/hello';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 
@@ -129,7 +130,7 @@ describe('App shell', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Open profile' }));
 
-    expect(screen.getByText('Hello, Ada')).toBeVisible();
+    expect(screen.getByText(hello('Ada'))).toBeVisible();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
 

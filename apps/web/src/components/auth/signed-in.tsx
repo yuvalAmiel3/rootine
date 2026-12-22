@@ -15,7 +15,7 @@ export function SignedIn({ user }: { user: User }) {
       <Brand />
       <Card>
         <CardHeader>
-          <CardTitle>Hello, {user.displayName ?? user.email}</CardTitle>
+          <CardTitle>Hello, <bdi>{user.displayName ?? user.email}</bdi></CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           {logout.isError && (

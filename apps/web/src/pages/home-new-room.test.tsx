@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +20,23 @@ function fakeRooms(duplicate = false) {
     }),
   );
 }
+
+describe('HomePage room chips with right-to-left names', () => {
+  it('keeps the room name in its own <bdi>, so the count stays after it ("סלון · 3", not "3 · סלון")', async () => {
+    server.use(
+      http.get('/api/rooms', () =>
+        HttpResponse.json({ items: [makeRoom({ id: '11111111-1111-4111-8111-111111111111', name: 'סלון', plantCount: 3 })] }),
+      ),
+    );
+    renderWithClient(<HomePage />);
+
+    const chip = await screen.findByRole('button', { name: 'סלון · 3' });
+    expect(within(chip).getByText('סלון').tagName).toBe('BDI');
+    // The " · 3" is outside the isolate: it follows the page's own direction.
+    expect(chip.querySelector('bdi')!.nextSibling!.textContent).toBe(' · ');
+    expect(chip).toHaveTextContent('סלון · 3');
+  });
+});
 
 describe('HomePage "+ New room" chip', () => {
   it('adds a room, which then shows up as a chip with 0 plants', async () => {
