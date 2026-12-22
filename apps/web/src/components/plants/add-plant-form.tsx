@@ -11,7 +11,7 @@ import { uploadPhoto } from '@/lib/photos-api';
 import { useCreatePlant } from '@/lib/plants';
 import { CreateRoom } from './create-room';
 import { IdentifyFromPhoto } from './identify-from-photo';
-import { RoomSelect } from './room-select';
+import { RoomPicker } from './room-picker';
 import { SavedPhoto } from './saved-photo';
 
 // The API's own messages for these already say what to do next.
@@ -26,8 +26,8 @@ const addSchema = z.object({
   roomId: z.string(),
 });
 
-// The manual add form: nickname, species and an optional room. A room that does not exist yet
-// can be created right here and is selected as soon as it exists.
+// The manual add form: nickname, species and an optional room (chips, one choice). A room that
+// does not exist yet can be created right here and is selected as soon as it exists.
 export function AddPlantForm({
   rooms,
   identifyAtStart = false,
@@ -135,30 +135,34 @@ export function AddPlantForm({
       {rooms === undefined ? (
         <div role="status" aria-label="Loading your rooms" className="h-20 animate-pulse rounded-xl bg-muted" />
       ) : (
-        <>
-          {/* Controlled, not registered: a room just created is selected before its option has rendered. */}
-          <RoomSelect
-            rooms={rooms}
-            value={roomId}
-            onChange={(event) => setValue('roomId', event.target.value)}
-          />
-          {addingRoom ? (
-            <CreateRoom
-              onCancel={() => setAddingRoom(false)}
-              onCreated={(room) => {
-                setValue('roomId', room.id);
-                setAddingRoom(false);
-              }}
-            />
-          ) : (
-            <Button type="button" variant="link" className="justify-self-start px-0" onClick={() => setAddingRoom(true)}>
-              + New room
-            </Button>
-          )}
-        </>
+        // Controlled, not registered: a room just created is selected before its chip has rendered.
+        <RoomPicker
+          rooms={rooms}
+          value={roomId}
+          onChange={(id) => setValue('roomId', id)}
+          after={
+            addingRoom ? (
+              <CreateRoom
+                onCancel={() => setAddingRoom(false)}
+                onCreated={(room) => {
+                  setValue('roomId', room.id);
+                  setAddingRoom(false);
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingRoom(true)}
+                className="flex h-tap w-fit items-center rounded-full border border-dashed border-input px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              >
+                + New room
+              </button>
+            )
+          }
+        />
       )}
-      <Button type="submit" disabled={create.isPending || uploading}>
-        {uploading ? 'Saving photo…' : create.isPending ? 'Adding…' : 'Add plant'}
+      <Button type="submit" size="lg" disabled={create.isPending || uploading}>
+        {uploading ? 'Saving photo…' : create.isPending ? 'Adding…' : 'Add to my plants'}
       </Button>
     </form>
   );
