@@ -24,7 +24,7 @@ export function PlantMenu({
       <DropdownMenuTrigger
         aria-label="Plant options"
         className={cn(
-          'flex size-10 items-center justify-center rounded-full bg-background/80 shadow-sm backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'flex size-tap items-center justify-center rounded-full bg-background/80 shadow-sm backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           className,
         )}
       >

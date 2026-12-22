@@ -8,7 +8,7 @@ export function SavedPhoto({ url, onRemove }: { url: string; onRemove: () => voi
       <img src={url} alt="Photo to save with your plant" className="size-16 shrink-0 rounded-md object-cover" />
       <div className="grid justify-items-start gap-1">
         <p className="text-sm">This photo will be saved with your plant.</p>
-        <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={onRemove}>
+        <Button type="button" variant="link" size="sm" className="tap-expand h-auto px-0" onClick={onRemove}>
           Don't save the photo
         </Button>
       </div>

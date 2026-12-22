@@ -14,7 +14,7 @@ export function AppShell({ user }: { user: User }) {
         <Link
           to="/profile"
           aria-label="Open profile"
-          className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex size-tap items-center justify-center rounded-full bg-muted text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {initial}
         </Link>

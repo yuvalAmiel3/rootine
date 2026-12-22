@@ -18,7 +18,7 @@ export function RoomSelect({
       <select
         id={id}
         className={cn(
-          'h-12 w-full rounded-lg border border-input bg-transparent px-3.5 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+          'h-12 w-full rounded-lg border border-input bg-card px-3.5 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
           className,
         )}
         {...selectProps}

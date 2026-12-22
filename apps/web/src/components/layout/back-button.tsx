@@ -14,7 +14,7 @@ export function BackButton({ className }: { className?: string }) {
       aria-label="Go back"
       onClick={() => void (location.key === 'default' ? navigate('/') : navigate(-1))}
       className={cn(
-        'flex size-10 items-center justify-center rounded-full bg-background/80 shadow-sm backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'flex size-tap items-center justify-center rounded-full bg-background/80 shadow-sm backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,
       )}
     >
