@@ -47,6 +47,21 @@ Measured from a laptop in Europe straight against the Function URL, before Cloud
 | Warm password login | about 450 ms (argon2) |
 | Peak memory | 175–247 MB |
 
+**After an idle period.** One authenticated request that reads the database (`GET /api/plants`),
+sent after each gap with no other traffic, straight against the Function URL:
+
+| Idle gap | Status | Time | Note |
+|---|---|---|---|
+| 3 min | 200 | 0.41 s | database awake |
+| 6 min | 200 | 1.04 s | past Neon's 5-minute suspend: the database resumed |
+| 10 min | 200 | 1.42 s | database resumed again |
+| 15 min | 200 | 0.48 s | new function instance, database awake |
+
+No server errors. Gaps of 30 minutes and longer, where the function instance is gone and the
+database is suspended at the same time (the first visit after a night), are not measured yet. Expect
+the cold start of the function plus the database resume, roughly 2–3 s, and measure it after a night
+without traffic.
+
 **Accepted trade-off: cold login.** Logging in as the very first request to a cold instance takes
 2.2–2.7 s, above the 1.5 s target. It is accepted because the web app asks `/api/auth/me` when the
 page loads, which starts the instance before anyone has typed credentials.
