@@ -94,6 +94,33 @@ All names are in `eu-central-1` unless noted. `<account-id>` is the AWS account 
 | Lambda function | `rootine-api` (role `rootine-api-lambda`, log group `/aws/lambda/rootine-api`, 14 days retention) |
 | SSM parameters | `/rootine/prod/DATABASE_URL`, `DATABASE_URL_DIRECT`, `ORIGIN_SECRET`, `GEMINI_API_KEY` |
 
+## Automatic deploy (GitHub Actions)
+
+Every merge to `main` runs `.github/workflows/deploy.yml`: it migrates the database, updates the
+Lambda, uploads the web build to S3, invalidates CloudFront and smoke-tests the site. It can also be
+started by hand (Actions, Deploy, Run workflow) with an older commit, which is the way to roll back.
+
+No AWS keys are stored in GitHub. The job asks GitHub for a short-lived OIDC token and exchanges it
+for the role `rootine-github-deploy`:
+
+- The job runs in the GitHub Environment `production`, and the repository variable
+  `AWS_ROLE_ARN` of that environment holds the role's ARN.
+- The role's trust policy requires the token's audience to be `sts.amazonaws.com` and its `sub`
+  claim to be exactly the one of that environment. **GitHub now writes the numeric account and
+  repository IDs into `sub`**, not just the names:
+  `repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:production`. A trust policy written with
+  names only (`repo:<owner>/<repo>:environment:production`) is refused with "Not authorized to
+  perform sts:AssumeRoleWithWebIdentity", the same message AWS gives for a wrong role ARN. The IDs
+  are not secrets. If the repository is deleted and recreated, its ID changes and the trust policy
+  must be updated.
+- The role may only update the `rootine-api` function's code, list and write the web bucket (no
+  delete), create invalidations on the distribution, and read the `DATABASE_URL_DIRECT` parameter.
+  It cannot change the function's environment variables: those stay a manual step.
+
+To see what GitHub sends when the role cannot be assumed, add a step before the AWS login that
+decodes the token's payload and prints `sub` and `aud` (never the token itself), run the
+workflow, and compare them with the trust policy. Remove the step afterwards.
+
 ## Releasing
 
 1. Migrate the database with the direct (unpooled) URL, never the pooled one:
