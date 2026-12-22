@@ -1,0 +1,91 @@
+name: Deploy
+
+# Every merge to main goes to production. AWS access is a short-lived OIDC token for the role
+# `rootine-github-deploy`: no AWS keys are stored in GitHub. That role can only be assumed by a job
+# that runs in the "production" environment of this repository (see docs/deploy.md).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, tag or branch to deploy (to roll back, give an older commit)
+        default: main
+
+# One deploy at a time. A newer one waits instead of cancelling a deploy that is half done.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for the OIDC token
+
+env:
+  AWS_REGION: eu-central-1
+  FUNCTION_NAME: rootine-api
+  DISTRIBUTION_ID: E2A9F8X0YIG78K
+  SITE: https://d1eqyuvvp802cp.cloudfront.net
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - run: pnpm --filter @rootine/api run generate
+      - run: pnpm --filter @rootine/shared run build
+
+      # Database first. If a migration fails the job stops here and the old code keeps running, so
+      # migrations must stay compatible with the code that is still live (add before you remove).
+      # The direct (unpooled) URL is used: pooled connections can break Prisma's migration lock.
+      - name: Migrate the database
+        run: |
+          url="$(aws ssm get-parameter --name /rootine/prod/DATABASE_URL_DIRECT --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::${url}"
+          DATABASE_URL="${url}" pnpm --filter @rootine/api exec prisma migrate deploy --config prisma7.config.ts
+
+      - name: Build and upload the API
+        run: |
+          pnpm --filter @rootine/api run build:lambda
+          (cd apps/api/dist-lambda && zip -qr ../lambda.zip . -x '*.map')
+          ls -lh apps/api/lambda.zip
+          aws lambda update-function-code --function-name "${FUNCTION_NAME}" --zip-file fileb://apps/api/lambda.zip --query LastUpdateStatus --output text
+          aws lambda wait function-updated-v2 --function-name "${FUNCTION_NAME}"
+
+      - name: Build and upload the web app
+        run: |
+          pnpm --filter @rootine/web run build
+          bucket="rootine-web-$(aws sts get-caller-identity --query Account --output text)"
+          # Hashed files never change under the same name, so they are cached for a year. The rest
+          # (index.html, manifest, icons) is revalidated every time. Old hashed files are left in
+          # place so a page that is still open on the previous version keeps working.
+          aws s3 sync apps/web/dist/assets "s3://${bucket}/assets" --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 sync apps/web/dist "s3://${bucket}" --exclude "assets/*" --cache-control "no-cache" --only-show-errors
+          id="$(aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" --paths "/*" --query Invalidation.Id --output text)"
+          aws cloudfront wait invalidation-completed --distribution-id "${DISTRIBUTION_ID}" --id "${id}"
+
+      # Fails the deploy when the site or the API is not answering as expected.
+      - name: Smoke test
+        run: |
+          curl -fsS -o /dev/null "${SITE}/"
+          status="$(curl -s -o /dev/null -w '%{http_code}' "${SITE}/api/auth/me")"
+          test "${status}" = "401" || { echo "GET /api/auth/me answered ${status}, expected 401"; exit 1; }
