@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
@@ -50,8 +50,8 @@ describe('AddPlantPage', () => {
     renderAdd();
 
     await fill(user, 'Fernie', 'Boston fern');
-    await user.selectOptions(screen.getByLabelText('Room'), bedroom.id);
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('radio', { name: bedroom.name }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toEqual([{ nickname: 'Fernie', speciesLabel: 'Boston fern', roomId: bedroom.id }]);
@@ -63,12 +63,13 @@ describe('AddPlantPage', () => {
     renderAdd();
 
     await fill(user, 'Fernie', 'Boston fern');
-    const options = screen.getByLabelText('Room').querySelectorAll('option');
-    expect([...options].map((o) => o.textContent)).toEqual([
+    const chips = within(screen.getByRole('radiogroup', { name: 'Room' })).getAllByRole('radio');
+    expect(chips.map((chip) => chip.closest('label')!.textContent)).toEqual([
       'No room',
       ...sampleRooms.map((r) => r.name),
     ]);
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    expect(screen.getByRole('radio', { name: 'No room' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toEqual([{ nickname: 'Fernie', speciesLabel: 'Boston fern', roomId: null }]);
@@ -79,7 +80,7 @@ describe('AddPlantPage', () => {
     const user = userEvent.setup();
     renderAdd();
 
-    await user.click(await screen.findByRole('button', { name: 'Add plant' }));
+    await user.click(await screen.findByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findAllByText(/required|at least|enter/i)).not.toHaveLength(0);
     expect(bodies).toEqual([]);
@@ -99,12 +100,12 @@ describe('AddPlantPage', () => {
     renderAdd();
     await fill(user, 'Fernie', 'Boston fern');
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not add the plant');
     expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Fernie');
 
     failing = false;
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     expect(await screen.findByText('Plant page')).toBeVisible();
   });
 });
@@ -136,11 +137,11 @@ describe('creating a room from the add form', () => {
     await user.type(screen.getByLabelText('New room name'), 'Office');
     await user.click(screen.getByRole('button', { name: 'Add room' }));
 
-    expect(await screen.findByRole('option', { name: 'Office' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Room')).toHaveDisplayValue('Office');
+    expect(await screen.findByRole('radio', { name: 'Office' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'No room' })).not.toBeChecked();
     expect(screen.queryByLabelText('New room name')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toEqual([
       { nickname: 'Desky', speciesLabel: 'Cactus', roomId: '99999999-9999-4999-8999-999999999999' },
@@ -157,7 +158,7 @@ describe('creating a room from the add form', () => {
     await user.click(screen.getByRole('button', { name: '+ New room' }));
     await user.type(screen.getByLabelText('New room name'), 'Office{Enter}');
 
-    expect(await screen.findByRole('option', { name: 'Office' })).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Office' })).toBeChecked();
     expect(bodies).toEqual([]);
     expect(screen.queryByText('Plant page')).not.toBeInTheDocument();
   });
@@ -248,7 +249,7 @@ describe('AddPlantPage: identify from photo', () => {
     expect(bodies).toHaveLength(0);
 
     await user.type(screen.getByLabelText('Nickname (optional)'), 'Monty');
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     await screen.findByText('Plant page');
     expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
   });
@@ -279,7 +280,7 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     await identify(user, 'Swiss cheese plant');
     expect(calls).toEqual({ permissions: 0, stored: 0 }); // identifying alone stores nothing
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(calls).toEqual({ permissions: 1, stored: 1 });
@@ -296,7 +297,7 @@ describe('AddPlantPage: saving the photo with the plant', () => {
 
     await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
     expect(screen.queryByAltText('Photo to save with your plant')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(calls).toEqual({ permissions: 0, stored: 0 });
@@ -310,7 +311,7 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     renderAdd();
 
     await fill(user, 'Fernie', 'Boston fern');
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(calls).toEqual({ permissions: 0, stored: 0 });
@@ -325,15 +326,15 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     renderAdd();
     await identify(user, 'Swiss cheese plant');
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("You've reached today's photo upload limit.");
     expect(bodies).toEqual([]);
     expect(screen.queryByText('Plant page')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add plant' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add to my plants' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).not.toHaveProperty('photoUpload');
@@ -356,9 +357,9 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     renderAdd();
     await identify(user, 'Swiss cheese plant');
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     expect(await screen.findByText('Could not add the plant. Please try again.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(calls).toEqual({ permissions: 1, stored: 1 });
@@ -380,9 +381,9 @@ describe('AddPlantPage: saving the photo with the plant', () => {
     renderAdd();
     await identify(user, 'Swiss cheese plant');
 
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
     await screen.findByText('Could not add the plant. Please try again.');
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(calls).toEqual({ permissions: 2, stored: 2 });
@@ -442,7 +443,7 @@ describe('AddPlantPage without a nickname', () => {
     renderAdd();
 
     await user.type(await screen.findByLabelText('Species'), 'Boston fern');
-    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toEqual([{ nickname: null, speciesLabel: 'Boston fern', roomId: null }]);

@@ -19,20 +19,22 @@ export function AddPlantPage() {
   }, []);
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md px-5 py-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <div className="mx-auto min-h-screen w-full max-w-md px-screen py-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <BackButton />
-      <h1 className="mt-6 mb-6 text-2xl font-semibold tracking-tight">Add a plant</h1>
+      <h1 className="mt-6 mb-5 text-[1.625rem] leading-tight font-extrabold tracking-tight">Add a plant</h1>
       {rooms.isError && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           Could not load your rooms. You can still add the plant without one.
         </p>
       )}
       {/* The form (and the photo identifier) shows at once; only the room part waits for the rooms. */}
-      <AddPlantForm
-        rooms={rooms.isPending ? undefined : (rooms.data ?? [])}
-        identifyAtStart={identifyAtStart}
-        onCreated={(plant) => void navigate(`/plants/${plant.id}`, { replace: true })}
-      />
+      <div className="rounded-sheet bg-card p-5 shadow-sm">
+        <AddPlantForm
+          rooms={rooms.isPending ? undefined : (rooms.data ?? [])}
+          identifyAtStart={identifyAtStart}
+          onCreated={(plant) => void navigate(`/plants/${plant.id}`, { replace: true })}
+        />
+      </div>
     </div>
   );
 }

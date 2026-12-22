@@ -97,7 +97,7 @@ export function IdentifyFromPhoto({
 
   const busy = state.status === 'working';
   return (
-    <div className="grid gap-3 rounded-lg border border-border p-3">
+    <div className="grid gap-3 rounded-2xl border border-border bg-background p-3">
       <input
         ref={input}
         type="file"
