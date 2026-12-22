@@ -4,8 +4,9 @@ Rootine runs on AWS in `eu-central-1` (Frankfurt) with a Neon Postgres database.
 near-zero monthly cost: every piece below is serverless or has a free allowance.
 
 ```
-browser ──► CloudFront ──┬─ default  ──► S3 bucket (private, the web build)
-                         └─ /api/*   ──► Lambda Function URL (the NestJS API) ──► Neon Postgres
+browser ──► CloudFront ──┬─ default   ──► S3 bucket (private, the web build)
+                         ├─ /photos/* ──► S3 bucket (private, plant photos)
+                         └─ /api/*    ──► Lambda Function URL (the NestJS API) ──► Neon Postgres
 ```
 
 - **Web:** the Vite build in a private S3 bucket. CloudFront reads it through an Origin Access
@@ -70,7 +71,54 @@ page loads, which starts the instance before anyone has typed credentials.
 Neon database awake, which defeats scale-to-zero. Instead the first visit after a quiet period
 pays one cold start of the function and one resume of the database.
 
+## Plant photos
+
+- **Storage:** a second private bucket, `rootine-photos-<account-id>` (Block Public Access on,
+  encrypted with SSE-S3). Only CloudFront can read it: an Origin Access Control and a bucket policy
+  that allows `GetObject` on `photos/*` for this one distribution. `/photos/*` is a CloudFront
+  behavior on that origin (cache policy CachingOptimized, the SecurityHeaders response policy).
+- **Upload:** `POST /api/photo-uploads` hands out a presigned POST (valid 5 minutes) for one key,
+  `pending/<userId>/<uploadId>.jpg`. S3 itself enforces the key, `image/jpeg` and 1 MB. The browser
+  sends the file straight to S3; the bucket's CORS rule allows POST from the site's origin only.
+- **Attach:** saving a plant with `photoUpload`, or `POST /api/plants/:id/photos`, makes the API
+  check that the upload was issued to that user and is unused, that the stored bytes are really a JPEG,
+  and then copy it to `photos/<userId>/<photoId>.jpg`. Only the key is stored (table
+  `plant_photos`); the API builds the URL, so a new domain changes no data (`PHOTOS_BASE_URL`).
+- **Clean-up:** a lifecycle rule deletes `pending/` objects after a day, so an upload that is never
+  attached disappears by itself. Deleting a photo or a plant deletes its files.
+- **Who can see a photo:** anyone who has the exact link; there is no login on `/photos/*`. The link
+  contains two random UUIDs, there is no listing, and only the owner is ever shown it. Photos are
+  cached for an hour, so a deleted photo can stay visible at that link for up to an hour.
+- **Limits:** 20 uploads per user per day; for the shared demo account 3 per session per day and 30
+  for all demo sessions together; 100 photos per plant. The Lambda role has an inline policy
+  (`photos-bucket`) for the two prefixes of this bucket and nothing else.
+- **Local development:** without `PHOTOS_BUCKET` the API stores photos in `apps/api/.photos/` and
+  serves them from `/api/dev-photos`, so no AWS account or Docker is needed.
+
+## Nightly demo reset
+
+The demo account is shared and public, so it is put back to its starting point every night. An
+EventBridge Scheduler schedule (`rootine-demo-reset`, 03:00 Europe/Berlin) invokes `rootine-api`
+directly with the event `{"job":"demo-reset"}`; the handler in `lambda.ts` runs the job and no
+HTTP endpoint is involved. It deletes everything the demo user added (plants, rooms, photos and their
+files) and seeds the 3 rooms and 6 plants again, in one transaction. Only the demo user is touched,
+and demo sessions stay valid. The schedule uses its own role (`rootine-demo-reset-scheduler`) that
+may only invoke this function. The result is in the function's log as a `job-done` line. To run it
+by hand:
+
+```
+aws lambda invoke --function-name rootine-api --cli-binary-format raw-in-base64-out \
+  --payload '{"job":"demo-reset"}' out.json
+```
+
 ## Known weaknesses
+
+- **Orphaned photo files:** if the API dies between copying a photo to `photos/` and committing the
+  transaction, the copy stays behind (the same happens if deleting a file fails after its plant or
+  photo was deleted; that failure is only logged). The lifecycle rule covers `pending/` only, so such
+  a file stays. It is rare, costs next to nothing and is not linked from anywhere, so it is accepted
+  for now. A possible fix later: a nightly sweep that deletes objects in `photos/` that have no row
+  in `plant_photos` and are older than a day.
 
 - **Login rate limit:** the limiter counts in memory, per Lambda instance, so it is weaker than on
   a single server: attempts that land on different instances do not add up. The fix is a
@@ -89,9 +137,11 @@ All names are in `eu-central-1` unless noted. `<account-id>` is the AWS account 
 | Resource | Name |
 |---|---|
 | S3 bucket (web build, private) | `rootine-web-<account-id>` |
-| CloudFront distribution | one distribution, two origins (the bucket through an Origin Access Control, and the Function URL), `PriceClass_100` |
+| S3 bucket (plant photos, private) | `rootine-photos-<account-id>`; lifecycle: `pending/` expires after 1 day |
+| CloudFront distribution | one distribution, three origins (both buckets through an Origin Access Control, and the Function URL), `PriceClass_100` |
 | CloudFront Function | `rootine-spa-rewrite` (viewer request, web behavior only) |
 | Lambda function | `rootine-api` (role `rootine-api-lambda`, log group `/aws/lambda/rootine-api`, 14 days retention) |
+| EventBridge Scheduler | schedule `rootine-demo-reset` (role `rootine-demo-reset-scheduler`) |
 | SSM parameters | `/rootine/prod/DATABASE_URL`, `DATABASE_URL_DIRECT`, `ORIGIN_SECRET`, `GEMINI_API_KEY` |
 
 ## Automatic deploy (GitHub Actions)
@@ -136,6 +186,6 @@ workflow, and compare them with the trust policy. Remove the step afterwards.
 
 ## Environment variables of the function
 
-`DATABASE_URL`, `ORIGIN_SECRET`, `GEMINI_API_KEY`, `APP_ORIGIN` (the CloudFront domain, used for
+`DATABASE_URL`, `ORIGIN_SECRET`, `GEMINI_API_KEY`, `PHOTOS_BUCKET`, `APP_ORIGIN` (the CloudFront domain, used for
 the CSRF origin check), `TRUST_PROXY_HOPS`, `DB_POOL_MAX=1`, `DEMO_LOGIN_ENABLED`,
 `NODE_ENV=production`. See `apps/api/.env.example` for the optional limits.
