@@ -9,3 +9,37 @@ export const photoUploadResponseSchema = z.object({
   fields: z.record(z.string(), z.string()),
 });
 export type PhotoUploadResponse = z.infer<typeof photoUploadResponseSchema>;
+
+// ---- A plant's photos ----
+
+// Where a photo came from: the identification flow, or the plant diary (later).
+export const photoSourceSchema = z.enum(['identify', 'diary']);
+export type PhotoSource = z.infer<typeof photoSourceSchema>;
+
+export const plantPhotoSchema = z.object({
+  id: z.string(),
+  plantId: z.string(),
+  // Where to show it from. The API builds it from the stored key, so it may change (new domain).
+  url: z.string(),
+  source: photoSourceSchema,
+  takenAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+});
+export type PlantPhoto = z.infer<typeof plantPhotoSchema>;
+
+// POST /api/plants/:id/photos: attach an upload from POST /api/photo-uploads to this plant.
+export const addPlantPhotoSchema = z.object({
+  uploadId: z.uuid(),
+  source: photoSourceSchema.default('identify'),
+});
+export type AddPlantPhotoInput = z.input<typeof addPlantPhotoSchema>;
+
+export const photoParamSchema = z.object({ id: z.uuid(), photoId: z.uuid() });
+export type PhotoParam = z.infer<typeof photoParamSchema>;
+
+export const plantPhotoResponseSchema = z.object({ photo: plantPhotoSchema });
+export type PlantPhotoResponse = z.infer<typeof plantPhotoResponseSchema>;
+
+// Newest first.
+export const plantPhotoListResponseSchema = z.object({ items: z.array(plantPhotoSchema) });
+export type PlantPhotoListResponse = z.infer<typeof plantPhotoListResponseSchema>;

@@ -55,6 +55,8 @@ const envSchema = z.object({
     .trim()
     .transform((value) => value.replace(/\/+$/, ''))
     .default(''),
+  // How many photos one plant can have (a diary adds one every few weeks, so this is generous).
+  PHOTOS_MAX_PER_PLANT: positiveInt(100),
   // Uploads handed out per rolling 24 hours: per signed-in user; for the shared demo account per
   // session, plus one cap for all demo sessions together.
   PHOTO_UPLOADS_PER_DAY: positiveInt(20),
