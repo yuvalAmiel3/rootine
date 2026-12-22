@@ -5,12 +5,13 @@ import { PhotosModule } from '../photos/photos.module';
 import { IdentificationQuotaService } from './identify/identification-quota.service';
 import { PlantIdentificationController } from './identify/plant-identification.controller';
 import { PlantIdentificationService } from './identify/plant-identification.service';
+import { DemoResetService } from './demo-reset.service';
 import { PlantsController } from './plants.controller';
 import { PlantsService } from './plants.service';
 
 @Module({
   imports: [AuthModule, AiModule, PhotosModule],
   controllers: [PlantsController, PlantIdentificationController],
-  providers: [PlantsService, PlantIdentificationService, IdentificationQuotaService],
+  providers: [PlantsService, PlantIdentificationService, IdentificationQuotaService, DemoResetService],
 })
 export class PlantsModule {}

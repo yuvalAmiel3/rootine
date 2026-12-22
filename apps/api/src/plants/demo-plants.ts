@@ -1,4 +1,4 @@
-import type { PrismaClient } from '../../generated/prisma/client';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 
 const DEMO_ROOMS = ['Living room', 'Bedroom', 'Kitchen'] as const;
 
@@ -27,33 +27,36 @@ const DEMO_PLANTS = [
  * One transaction, so a failure halfway can't leave the demo account with a few rooms and no plants.
  */
 export async function upsertDemoPlants(db: PrismaClient, userId: string): Promise<void> {
-  await db.$transaction(async (tx) => {
-    const roomIds = new Map<string, string>();
-    for (const name of DEMO_ROOMS) {
-      const room = await tx.room.upsert({
-        where: { userId_name: { userId, name } },
-        update: {},
-        create: { userId, name },
-      });
-      roomIds.set(name, room.id);
-    }
+  await db.$transaction((tx) => seedDemoPlants(tx, userId));
+}
 
-    for (const { nickname, speciesLabel, room, photo } of DEMO_PLANTS) {
-      const exists = await tx.plant.findFirst({ where: { userId, nickname }, select: { id: true } });
-      if (!exists) {
-        await tx.plant.create({
-          data: { userId, nickname, speciesLabel, roomId: roomIds.get(room), photoUrl: photo },
-        });
-      } else {
-        await tx.plant.updateMany({
-          where: {
-            userId,
-            nickname,
-            OR: [{ photoUrl: null }, { photoUrl: { startsWith: '/demo/' } }],
-          },
-          data: { photoUrl: photo },
-        });
-      }
+/** The same, inside a transaction the caller already has (the nightly reset wipes and seeds in one). */
+export async function seedDemoPlants(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  const roomIds = new Map<string, string>();
+  for (const name of DEMO_ROOMS) {
+    const room = await tx.room.upsert({
+      where: { userId_name: { userId, name } },
+      update: {},
+      create: { userId, name },
+    });
+    roomIds.set(name, room.id);
+  }
+
+  for (const { nickname, speciesLabel, room, photo } of DEMO_PLANTS) {
+    const exists = await tx.plant.findFirst({ where: { userId, nickname }, select: { id: true } });
+    if (!exists) {
+      await tx.plant.create({
+        data: { userId, nickname, speciesLabel, roomId: roomIds.get(room), photoUrl: photo },
+      });
+    } else {
+      await tx.plant.updateMany({
+        where: {
+          userId,
+          nickname,
+          OR: [{ photoUrl: null }, { photoUrl: { startsWith: '/demo/' } }],
+        },
+        data: { photoUrl: photo },
+      });
     }
-  });
+  }
 }
