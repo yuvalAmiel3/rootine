@@ -8,7 +8,7 @@ export function IdentifyHowItWorks() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" variant="link" size="sm" className="h-auto px-0 text-sm">
+        <Button type="button" variant="link" size="sm" className="tap-expand h-auto px-0 text-sm">
           How it works
         </Button>
       </SheetTrigger>

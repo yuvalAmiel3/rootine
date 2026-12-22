@@ -10,7 +10,7 @@ export function ProfilePage({ user }: { user: User }) {
       <Link
         to="/"
         aria-label="Go back"
-        className="flex size-10 items-center justify-center rounded-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="flex size-tap items-center justify-center rounded-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <ArrowLeft className="size-5" aria-hidden="true" />
       </Link>

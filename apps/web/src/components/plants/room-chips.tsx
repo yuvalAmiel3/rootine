@@ -18,7 +18,7 @@ function Chip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'h-10 shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'h-tap shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         selected
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-background text-foreground hover:bg-muted',
