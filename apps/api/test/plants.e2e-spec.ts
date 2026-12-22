@@ -1,7 +1,7 @@
 import { signUp, type TestUser } from './helpers/auth';
 import { createTestApp, type TestApp } from './helpers/test-app';
 
-const nicknames = (res: { body: { items: { nickname: string }[] } }) =>
+const nicknames = (res: { body: { items: { nickname: string | null }[] } }) =>
   res.body.items.map((p) => p.nickname);
 
 describe('Plants (e2e)', () => {
@@ -26,7 +26,7 @@ describe('Plants (e2e)', () => {
 
   const room = (user: TestUser, name: string) =>
     testApp.prisma.room.create({ data: { userId: user.id, name } });
-  const plant = (user: TestUser, nickname: string, speciesLabel: string, roomId?: string) =>
+  const plant = (user: TestUser, nickname: string | null, speciesLabel: string, roomId?: string) =>
     testApp.prisma.plant.create({ data: { userId: user.id, nickname, speciesLabel, roomId } });
 
   describe('GET /api/plants', () => {
@@ -102,6 +102,16 @@ describe('Plants (e2e)', () => {
       expect(nicknames(byNickname)).toEqual(['Monty']);
       expect(nicknames(bySpecies)).toEqual(['Sansa']);
       expect(nicknames(either)).toEqual(['Fig']);
+    });
+
+    it('finds a plant without a nickname by its species, and lists it with nickname null', async () => {
+      await plant(ann, null, 'Monstera');
+      await plant(ann, 'Sansa', 'Snake plant');
+
+      const res = await http().get('/api/plants?q=monst').set('Cookie', ann.cookie).expect(200);
+
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0]).toMatchObject({ nickname: null, speciesLabel: 'Monstera' });
     });
 
     it('combines room filter and search', async () => {
@@ -198,6 +208,31 @@ describe('Plants (e2e)', () => {
       expect(res.body.plant.roomId).toBeNull();
     });
 
+    it('creates a plant without a nickname: it is stored as null and never copied from the species', async () => {
+      const res = await http()
+        .post('/api/plants')
+        .set('Cookie', ann.cookie)
+        .send({ speciesLabel: 'Monstera' })
+        .expect(201);
+
+      expect(res.body.plant).toMatchObject({ nickname: null, speciesLabel: 'Monstera' });
+      const row = await testApp.prisma.plant.findUniqueOrThrow({ where: { id: res.body.plant.id } });
+      expect(row.nickname).toBeNull();
+    });
+
+    it.each([['an empty string', ''], ['whitespace only', '   '], ['null', null]])(
+      'treats %s as no nickname and stores null',
+      async (_label, nickname) => {
+        const res = await http()
+          .post('/api/plants')
+          .set('Cookie', ann.cookie)
+          .send({ nickname, speciesLabel: 'ZZ plant' })
+          .expect(201);
+
+        expect(res.body.plant.nickname).toBeNull();
+      },
+    );
+
     it('ignores photoUrl in the body', async () => {
       const res = await http()
         .post('/api/plants')
@@ -214,7 +249,8 @@ describe('Plants (e2e)', () => {
       const post = (body: object) => http().post('/api/plants').set('Cookie', ann.cookie).send(body);
 
       await post({}).expect(400);
-      await post({ nickname: '   ', speciesLabel: 'ZZ plant' }).expect(400);
+      await post({ nickname: 'x'.repeat(61), speciesLabel: 'ZZ plant' }).expect(400);
+      await post({ nickname: 'Zed' }).expect(400); // the species is still required
       await post({ nickname: 'Zed', speciesLabel: 'x'.repeat(61) }).expect(400);
       await post({ nickname: 'Zed', speciesLabel: 'ZZ plant', roomId: 'not-a-uuid' }).expect(400);
     });
@@ -265,6 +301,32 @@ describe('Plants (e2e)', () => {
         speciesLabel: 'Monstera',
         roomId: kitchen.id,
       });
+    });
+
+    it('removes the nickname with nickname: null, and leaves the species alone', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+
+      const res = await patch(ann, p.id, { nickname: null }).expect(200);
+
+      expect(res.body.plant).toMatchObject({ nickname: null, speciesLabel: 'Monstera' });
+    });
+
+    it('treats a blank nickname on PATCH as removing it', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+      const res = await patch(ann, p.id, { nickname: '   ' }).expect(200);
+      expect(res.body.plant.nickname).toBeNull();
+    });
+
+    it('keeps the nickname when the body does not mention it', async () => {
+      const p = await plant(ann, 'Monty', 'Monstera');
+      const res = await patch(ann, p.id, { speciesLabel: 'Swiss cheese plant' }).expect(200);
+      expect(res.body.plant).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
+    });
+
+    it('can give a nickname to a plant that had none', async () => {
+      const p = await plant(ann, null, 'Monstera');
+      const res = await patch(ann, p.id, { nickname: ' Monty ' }).expect(200);
+      expect(res.body.plant.nickname).toBe('Monty');
     });
 
     it('rejects an empty body with 400', async () => {
