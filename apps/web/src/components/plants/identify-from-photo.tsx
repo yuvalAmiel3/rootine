@@ -1,6 +1,5 @@
 import type { IdentificationCandidate, IdentificationResult } from '@rootine/shared';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Viewfinder } from '@/components/brand/viewfinder';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
@@ -8,6 +7,7 @@ import { confidenceWord } from '@/lib/confidence';
 import { identifyPlant } from '@/lib/identify-api';
 import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
 import { IdentifyHowItWorks } from './identify-how-it-works';
+import { IdentifyingScreen } from './identifying-screen';
 
 type State =
   | { status: 'idle' }
@@ -25,7 +25,7 @@ function errorMessage(error: unknown): string {
 }
 
 // "Identify from photo" for the add-plant form. The photo is shrunk in the browser, sent to the API
-// and shown with the splash's scan animation while the model works. Up to 3 candidates come back;
+// and shown full screen with the scan animation (IdentifyingScreen) while the model works. Up to 3 candidates come back;
 // choosing one calls onPick with its name, which only pre-fills the Species field. Nothing is saved
 // here: onPhoto hands the photo to the form, which uploads it only when the plant is added.
 //
@@ -107,29 +107,14 @@ export function IdentifyFromPhoto({
         aria-label="Photo to identify"
         onChange={(event) => void start(event)}
       />
-      {state.status === 'working' ? (
-        <div className="flex items-center gap-4">
-          <Viewfinder>
-            <img src={state.preview} alt="" className="absolute inset-[6px] size-[calc(100%-12px)] rounded-md object-cover" />
-          </Viewfinder>
-          <div className="grid justify-items-start gap-2">
-            <p role="status">Identifying your photo…</p>
-            <Button type="button" variant="outline" size="sm" onClick={cancel}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <Button ref={button} type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-            Identify from photo
-          </Button>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            Our AI assistant will identify your plant.
-            <IdentifyHowItWorks />
-          </p>
-        </>
-      )}
+      <Button ref={button} type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+        Identify from photo
+      </Button>
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        Our AI assistant will identify your plant.
+        <IdentifyHowItWorks />
+      </p>
+      {state.status === 'working' && <IdentifyingScreen open preview={state.preview} onCancel={cancel} />}
 
       {state.status === 'error' && (
         <Alert variant="destructive">

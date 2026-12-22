@@ -75,30 +75,70 @@ describe('IdentifyFromPhoto', () => {
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
   });
 
-  it('shows the photo in the viewfinder with a Cancel button while identifying, and Cancel stops it', async () => {
-    // A request that never answers; it ends only when the app aborts it.
-    let aborted = false;
+  // A request that never answers; it ends only when the app aborts it.
+  function stubHangingRequest() {
+    const state = { aborted: false };
     vi.stubGlobal(
       'fetch',
       (_url: unknown, init: RequestInit) =>
         new Promise((_resolve, reject) =>
           init.signal?.addEventListener('abort', () => {
-            aborted = true;
+            state.aborted = true;
             reject(new DOMException('Aborted', 'AbortError'));
           }),
         ),
     );
+    return state;
+  }
+
+  it('shows a full-screen dialog with the photo in the viewfinder while identifying, and Cancel stops it', async () => {
+    const request = stubHangingRequest();
     const { user } = await choosePhoto();
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Identifying your photo');
-    expect(document.querySelector('img[src="blob:preview"]')).toBeInTheDocument();
-    expect(document.querySelector('.splash-scan')).toBeInTheDocument();
-    expect(document.querySelectorAll('.splash-corner')).toHaveLength(4);
+    const screenDialog = await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
+    expect(screenDialog).toHaveTextContent('Leaves, shape and colour. This usually takes a few seconds.');
+    expect(screenDialog.querySelector('img[src="blob:preview"]')).toBeInTheDocument();
+    expect(screenDialog.querySelector('.splash-scan')).toBeInTheDocument();
+    expect(screenDialog.querySelectorAll('.splash-corner')).toHaveLength(4);
+    expect(screenDialog).toHaveClass('fixed', 'inset-0');
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeInTheDocument();
-    expect(aborted).toBe(true); // the request is cancelled, not just hidden
+    expect(request.aborted).toBe(true); // the request is cancelled, not just hidden
+  });
+
+  it('is a modal dialog: focus starts on Cancel, and the photos are decorative (no alt text to read twice)', async () => {
+    stubHangingRequest();
+    await choosePhoto();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(dialog.querySelectorAll('img')).toHaveLength(2); // blurred backdrop and the sharp photo
+    for (const img of dialog.querySelectorAll('img')) expect(img).toHaveAttribute('alt', '');
+    // The page behind is hidden from screen readers while the dialog is open.
+    expect(screen.queryByRole('button', { name: 'Identify from photo' })).not.toBeInTheDocument();
+  });
+
+  it('Escape cancels, like the Cancel button', async () => {
+    const request = stubHangingRequest();
+    const { user } = await choosePhoto();
+    await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(request.aborted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
+  });
+
+  it('closes by itself when the answer arrives', async () => {
+    answer({ isPlant: true, candidates: [monstera], note: null });
+    await choosePhoto();
+
+    expect(await screen.findByRole('group', { name: 'Possible matches' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the candidates with confidence words and pre-fills the species of the one picked', async () => {
