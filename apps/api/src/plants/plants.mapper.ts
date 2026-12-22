@@ -3,7 +3,7 @@ import type { Plant } from '@rootine/shared';
 export function toPlantDto(plant: {
   id: string;
   roomId: string | null;
-  nickname: string;
+  nickname: string | null;
   speciesLabel: string;
   photoUrl: string | null;
   createdAt: Date;

@@ -1,8 +1,9 @@
-import type { Plant } from '@rootine/shared';
+import { plantDisplayName, type Plant } from '@rootine/shared';
 import { Link } from 'react-router';
 import { PlantPhoto } from './plant-photo';
 
 export function PlantCard({ plant, roomName }: { plant: Plant; roomName?: string }) {
+  const name = plantDisplayName(plant);
   return (
     <Link
       to={`/plants/${plant.id}`}
@@ -14,9 +15,12 @@ export function PlantCard({ plant, roomName }: { plant: Plant; roomName?: string
       />
       <span className="grid gap-0.5 px-1">
         <strong className="truncate text-base leading-snug font-semibold tracking-tight">
-          {plant.nickname}
+          {name}
         </strong>
-        <span className="truncate text-sm text-muted-foreground">{plant.speciesLabel}</span>
+        {/* Without a nickname the species is the title, so it is not repeated underneath. */}
+        {name !== plant.speciesLabel && (
+          <span className="truncate text-sm text-muted-foreground">{plant.speciesLabel}</span>
+        )}
         {roomName && (
           <span className="mt-1 truncate text-xs font-medium text-primary/80">{roomName}</span>
         )}

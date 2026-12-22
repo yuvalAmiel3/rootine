@@ -31,7 +31,8 @@ export type RoomListResponse = z.infer<typeof roomListResponseSchema>;
 export const plantSchema = z.object({
   id: z.string(),
   roomId: z.string().nullable(),
-  nickname: z.string(),
+  // Null when the user gave none. Show it with plantDisplayName, which falls back to the species.
+  nickname: z.string().nullable(),
   speciesLabel: z.string(),
   photoUrl: z.string().nullable(),
   createdAt: z.iso.datetime(),
@@ -39,15 +40,26 @@ export const plantSchema = z.object({
 });
 export type Plant = z.infer<typeof plantSchema>;
 
+// Optional. Blank or whitespace-only means "no nickname" and becomes null, so nothing is stored for
+// it and it is never copied from the species. Omitted means "not given" (create) or "unchanged"
+// (PATCH); null (or a blank string) on PATCH clears it.
+const nickname = z
+  .string()
+  .trim()
+  .max(60, 'Use at most 60 characters')
+  .nullable()
+  .transform((value) => value || null);
+
 export const createPlantSchema = z.object({
-  nickname: name(60, 'nickname'),
+  nickname: nickname.optional(),
   speciesLabel: name(60, 'species'),
   // Must be one of the caller's own rooms; the API answers 404 for anyone else's.
   roomId: z.uuid().nullable().optional(),
 });
 export type CreatePlantInput = z.infer<typeof createPlantSchema>;
 
-// PATCH: every field optional. `roomId: null` takes the plant out of its room.
+// PATCH: every field optional. `roomId: null` takes the plant out of its room, `nickname: null`
+// removes the nickname.
 export const updatePlantSchema = createPlantSchema
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field to change' });

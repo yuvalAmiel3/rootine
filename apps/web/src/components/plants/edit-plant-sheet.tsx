@@ -1,4 +1,4 @@
-import type { Plant, Room } from '@rootine/shared';
+import { plantDisplayName, type Plant, type Room } from '@rootine/shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { EditPlantForm } from './edit-plant-form';
 
@@ -24,7 +24,7 @@ export function EditPlantSheet({
         className="mx-auto w-full max-w-md rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
       >
         <SheetHeader>
-          <SheetTitle className="text-lg">Edit {plant.nickname}</SheetTitle>
+          <SheetTitle className="text-lg">Edit {plantDisplayName(plant)}</SheetTitle>
           <SheetDescription>Change the nickname or move the plant to another room.</SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-4">

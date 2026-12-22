@@ -32,6 +32,18 @@ describe('PlantDetailPage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('shows the species as the title, once, for a plant without a nickname', async () => {
+    server.use(
+      http.get('/api/plants/:id', () =>
+        HttpResponse.json({ plant: makePlant({ nickname: null, speciesLabel: 'Monstera' }) }),
+      ),
+    );
+    renderDetail('/plants/plant-1');
+
+    expect(await screen.findByRole('heading', { name: 'Monstera' })).toBeVisible();
+    expect(screen.getAllByText('Monstera')).toHaveLength(1);
+  });
+
   it('says "No room" for a plant that is in no room', async () => {
     server.use(
       http.get('/api/plants/:id', () => HttpResponse.json({ plant: makePlant({ roomId: null }) })),

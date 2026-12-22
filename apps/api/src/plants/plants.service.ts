@@ -43,7 +43,7 @@ export class PlantsService {
     const plant = await this.prisma.plant.create({
       data: {
         userId,
-        nickname: input.nickname,
+        nickname: input.nickname ?? null,
         speciesLabel: input.speciesLabel,
         roomId: input.roomId ?? null,
       },
@@ -55,7 +55,7 @@ export class PlantsService {
     if (input.roomId) await this.assertOwnRoom(userId, input.roomId);
     try {
       // userId is part of the filter: ownership check and update are one atomic statement.
-      // Fields that are undefined are left alone; roomId: null clears the room.
+      // Fields that are undefined are left alone; roomId: null clears the room, nickname: null the nickname.
       const plant = await this.prisma.plant.update({
         where: { id, userId },
         data: {

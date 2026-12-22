@@ -1,6 +1,12 @@
-import type { Plant } from '@rootine/shared';
+import { plantDisplayName, type Plant } from '@rootine/shared';
 import { Sprout } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// "Monty, Monstera", or just "Monstera" when the plant has no nickname.
+function altText(plant: Pick<Plant, 'nickname' | 'speciesLabel'>): string {
+  const name = plantDisplayName(plant);
+  return name === plant.speciesLabel ? name : `${name}, ${plant.speciesLabel}`;
+}
 
 // The plant's photo, or a leaf on a soft green tile while it has none (photoUrl is null until
 // uploads exist). The tile is decorative: the plant's name is always written next to it.
@@ -15,7 +21,7 @@ export function PlantPhoto({
     return (
       <img
         src={plant.photoUrl}
-        alt={`${plant.nickname}, ${plant.speciesLabel}`}
+        alt={altText(plant)}
         className={cn('object-cover', className)}
       />
     );
