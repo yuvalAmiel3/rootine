@@ -14,17 +14,17 @@ describe('greeting', () => {
     [0, 'evening'],
     [4, 'evening'],
   ])('at %i:30 it says good %s', (hour, part) => {
-    expect(greeting(at(hour), 'Yuval')).toBe(`Good ${part}, Yuval`);
+    expect(greeting(at(hour), 'Yuval')).toEqual({ salutation: `Good ${part}`, name: 'Yuval' });
   });
 
   it('uses only the first word of the name', () => {
-    expect(greeting(at(9), '  Yuval  Amiel ')).toBe('Good morning, Yuval');
+    expect(greeting(at(9), '  Yuval  Amiel ').name).toBe('Yuval');
   });
 
-  it('has no comma without a name', () => {
-    expect(greeting(at(9), null)).toBe('Good morning');
-    expect(greeting(at(9), undefined)).toBe('Good morning');
-    expect(greeting(at(9), '   ')).toBe('Good morning');
+  it('has no name part without a name', () => {
+    expect(greeting(at(9), null)).toEqual({ salutation: 'Good morning', name: null });
+    expect(greeting(at(9), undefined).name).toBeNull();
+    expect(greeting(at(9), '   ').name).toBeNull();
   });
 });
 

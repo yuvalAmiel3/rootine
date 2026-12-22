@@ -66,6 +66,7 @@ export function HomePage() {
 
   const user = useMe().data;
   const now = new Date();
+  const hello = greeting(now, user?.displayName);
   const plants = usePlants({ roomId, q: q || undefined });
   const rooms = useRooms();
   const roomNames = new Map(rooms.data?.map((room) => [room.id, room.name]));
@@ -80,10 +81,16 @@ export function HomePage() {
   return (
     <div className="grid grid-cols-1 gap-5">
       <header className="flex items-start justify-between gap-3 pt-4">
-        <div className="grid gap-1">
+        {/* min-w-0: lets the greeting truncate (one line) instead of pushing the avatar away. */}
+        <div className="grid min-w-0 flex-1 gap-1">
           <p className="text-sm font-medium text-muted-foreground">{dateLabel(now)}</p>
-          <p className="text-3xl leading-tight font-extrabold tracking-tight">
-            {greeting(now, user?.displayName)}
+          <p className="truncate text-[1.625rem] leading-tight font-extrabold tracking-tight">
+            {hello.salutation}
+            {hello.name && (
+              <>
+                , <bdi>{hello.name}</bdi>
+              </>
+            )}
           </p>
         </div>
         {user && <AvatarLink user={user} />}

@@ -35,7 +35,13 @@ describe('HomePage', () => {
     );
     renderWithClient(<HomePage />);
 
-    expect(await screen.findByText(/^Good (morning|afternoon|evening), Ada$/)).toBeVisible();
+    // The avatar only shows once the user has loaded.
+    await screen.findByRole('link', { name: 'Open profile' });
+    const hello = screen.getByText(/^Good (morning|afternoon|evening)/);
+    expect(hello).toHaveTextContent(/^Good (morning|afternoon|evening), Ada$/);
+    expect(within(hello).getByText('Ada').tagName).toBe('BDI');
+    // One line: it truncates instead of wrapping.
+    expect(hello).toHaveClass('truncate');
     expect(screen.getByText(/^\w+day, \w{3} \d{1,2}$/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', '/profile');
   });
