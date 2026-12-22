@@ -37,7 +37,21 @@ describe('IdentifyFromPhoto', () => {
   it('starts with the button and the privacy note', () => {
     render(<IdentifyFromPhoto onPick={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
-    expect(screen.getByText('The photo is sent to Google Gemini to identify it.')).toBeInTheDocument();
+    expect(screen.getByText(/Our AI assistant will identify your plant/)).toBeInTheDocument();
+    // The provider is not in the main line; it is one tap away.
+    expect(screen.queryByText(/Gemini/)).not.toBeInTheDocument();
+  });
+
+  it('"How it works" opens a sheet that names Google Gemini and the free-tier use of photos', async () => {
+    const user = userEvent.setup();
+    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: 'How it works' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'How plant identification works' });
+    expect(sheet).toHaveTextContent('Google Gemini');
+    expect(sheet).toHaveTextContent(/free tier/i);
+    expect(sheet).toHaveTextContent(/improve Google's services/);
   });
 
   it('takes any photo from camera or gallery: the input has no capture attribute', () => {
@@ -98,6 +112,18 @@ describe('IdentifyFromPhoto', () => {
     await screen.findByRole('group', { name: 'Possible matches' });
 
     expect(screen.getByAltText('Your photo')).toHaveAttribute('src', 'blob:preview');
+  });
+
+  it('puts the photo on top and the candidates full width below it, with the confidence as a pill in the card', async () => {
+    answer({ isPlant: true, candidates: [monstera], note: null });
+    await choosePhoto();
+
+    const group = await screen.findByRole('group', { name: 'Possible matches' });
+    const photo = screen.getByAltText('Your photo');
+
+    expect(photo.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const card = screen.getByRole('button', { name: /Swiss cheese plant/ });
+    expect(card).toHaveTextContent('Very likely'); // inside the card, under the name
   });
 
   it('shows the thumbnail with a "not a plant" answer too', async () => {

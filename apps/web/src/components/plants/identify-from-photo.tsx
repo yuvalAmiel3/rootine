@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { confidenceWord } from '@/lib/confidence';
 import { identifyPlant } from '@/lib/identify-api';
 import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
+import { IdentifyHowItWorks } from './identify-how-it-works';
 
 type State =
   | { status: 'idle' }
@@ -116,7 +117,10 @@ export function IdentifyFromPhoto({
           <Button ref={button} type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
             Identify from photo
           </Button>
-          <p className="text-sm text-muted-foreground">The photo is sent to Google Gemini to identify it.</p>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            Our AI assistant will identify your plant.
+            <IdentifyHowItWorks />
+          </p>
         </>
       )}
 
@@ -126,12 +130,10 @@ export function IdentifyFromPhoto({
         </Alert>
       )}
       {state.status === 'done' && (
-        <div className="flex items-start gap-3">
-          {/* What the suggestions refer to. */}
-          <img src={state.preview} alt="Your photo" className="size-16 shrink-0 rounded-md object-cover" />
-          <div className="min-w-0 flex-1">
-            <Result result={state.result} onPick={pick} onDismiss={() => setState({ status: 'idle' })} />
-          </div>
+        <div className="grid gap-3">
+          {/* What the suggestions refer to: a header image, the candidates full width below it. */}
+          <img src={state.preview} alt="Your photo" className="h-44 w-full rounded-lg object-cover" />
+          <Result result={state.result} onPick={pick} onDismiss={() => setState({ status: 'idle' })} />
         </div>
       )}
     </div>
@@ -163,14 +165,14 @@ function Result({
         <button
           key={`${candidate.commonName}-${candidate.scientificName ?? ''}`}
           type="button"
-          className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted"
+          className="grid justify-items-start gap-0.5 rounded-lg border border-border p-3 text-left hover:bg-muted"
           onClick={() => onPick(candidate)}
         >
-          <span>
-            <span className="block font-medium">{candidate.commonName}</span>
-            {candidate.scientificName && <span className="block text-sm italic text-muted-foreground">{candidate.scientificName}</span>}
+          <span className="font-medium">{candidate.commonName}</span>
+          {candidate.scientificName && <span className="text-sm italic text-muted-foreground">{candidate.scientificName}</span>}
+          <span className="mt-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+            {confidenceWord(candidate.confidence)}
           </span>
-          <span className="text-sm text-muted-foreground">{confidenceWord(candidate.confidence)}</span>
         </button>
       ))}
       <Button type="button" variant="link" className="justify-self-start px-0" onClick={onDismiss}>

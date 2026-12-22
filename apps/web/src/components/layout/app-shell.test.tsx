@@ -26,6 +26,22 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
   });
 
+  it('tints the whole slot of the current tab and fills its icon; the other tab has neither', async () => {
+    signedIn();
+    renderWithClient(<App />);
+    await screen.findByRole('heading', { name: 'Your plants' });
+
+    const home = screen.getByRole('link', { name: 'Home' });
+    const ask = screen.getByRole('link', { name: 'Ask' });
+
+    // The link itself is the slot, so the tint fills it evenly (not a smaller pill inside it).
+    expect(home).toHaveClass('flex-1', 'bg-primary/10');
+    expect(home.querySelector('svg')).toHaveClass('fill-current');
+    expect(ask).toHaveClass('flex-1');
+    expect(ask).not.toHaveClass('bg-primary/10');
+    expect(ask.querySelector('svg')).not.toHaveClass('fill-current');
+  });
+
   it('moves between Home and Ask, marking the current tab', async () => {
     signedIn();
     renderWithClient(<App />);
