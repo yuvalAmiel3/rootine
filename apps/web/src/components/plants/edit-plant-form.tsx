@@ -31,7 +31,7 @@ export function EditPlantForm({
     formState: { errors },
   } = useForm<z.input<typeof editSchema>, unknown, z.output<typeof editSchema>>({
     resolver: zodResolver(editSchema),
-    defaultValues: { nickname: plant.nickname, roomId: plant.roomId ?? '' },
+    defaultValues: { nickname: plant.nickname ?? '', roomId: plant.roomId ?? '' },
   });
 
   return (
@@ -50,7 +50,7 @@ export function EditPlantForm({
           <AlertDescription>Could not save your changes. Please try again.</AlertDescription>
         </Alert>
       )}
-      <TextField label="Nickname" error={errors.nickname?.message} {...register('nickname')} />
+      <TextField label="Nickname (optional)" error={errors.nickname?.message} {...register('nickname')} />
       <RoomSelect rooms={rooms} {...register('roomId')} />
       <div className="flex gap-3">
         <Button type="submit" disabled={update.isPending}>

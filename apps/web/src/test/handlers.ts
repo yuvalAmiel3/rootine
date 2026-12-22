@@ -27,7 +27,7 @@ export const handlers = [
     const items = samplePlants.filter(
       (p) =>
         (!roomId || p.roomId === roomId) &&
-        (!q || `${p.nickname} ${p.speciesLabel}`.toLowerCase().includes(q)),
+        (!q || `${p.nickname ?? ""} ${p.speciesLabel}`.toLowerCase().includes(q)),
     )
     return HttpResponse.json({ items })
   }),

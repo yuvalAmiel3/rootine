@@ -1,4 +1,4 @@
-import type { Plant } from '@rootine/shared';
+import { plantDisplayName, type Plant } from '@rootine/shared';
 import { useNavigate } from 'react-router';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ export function DeletePlantDialog({
   open,
   onOpenChange,
 }: {
-  plant: Pick<Plant, 'id' | 'nickname'>;
+  plant: Pick<Plant, 'id' | 'nickname' | 'speciesLabel'>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -40,7 +40,7 @@ export function DeletePlantDialog({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete {plant.nickname}?</DialogTitle>
+          <DialogTitle>Delete {plantDisplayName(plant)}?</DialogTitle>
           <DialogDescription>This removes the plant for good. It cannot be undone.</DialogDescription>
         </DialogHeader>
         {remove.isError && (

@@ -61,7 +61,7 @@ export function AddPlantForm({
         autoStart={identifyAtStart}
         onPick={(species) => setValue('speciesLabel', species, { shouldValidate: true })}
       />
-      <TextField label="Nickname" error={errors.nickname?.message} {...register('nickname')} />
+      <TextField label="Nickname (optional)" error={errors.nickname?.message} {...register('nickname')} />
       <TextField
         label="Species"
         placeholder="e.g. Monstera"

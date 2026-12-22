@@ -1,3 +1,4 @@
+import { plantDisplayName } from '@rootine/shared';
 import { MapPin } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
@@ -89,6 +90,7 @@ export function PlantDetailPage() {
   }
 
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
+  const name = plantDisplayName(plant.data);
 
   return (
     <Frame
@@ -102,11 +104,14 @@ export function PlantDetailPage() {
       }
     >
       <div className="grid gap-2">
-        <span className="text-xs font-semibold uppercase tracking-widest text-primary [overflow-wrap:anywhere]">
-          {plant.data.speciesLabel}
-        </span>
+        {/* Without a nickname the species is the title, so it is not repeated above it. */}
+        {name !== plant.data.speciesLabel && (
+          <span className="text-xs font-semibold uppercase tracking-widest text-primary [overflow-wrap:anywhere]">
+            {plant.data.speciesLabel}
+          </span>
+        )}
         <h1 className="text-4xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">
-          {plant.data.nickname}
+          {name}
         </h1>
         <p
           className={cn(

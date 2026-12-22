@@ -39,7 +39,7 @@ function fakeCreatePlant() {
 }
 
 const fill = async (user: ReturnType<typeof userEvent.setup>, nickname: string, species: string) => {
-  await user.type(await screen.findByLabelText('Nickname'), nickname);
+  await user.type(await screen.findByLabelText('Nickname (optional)'), nickname);
   await user.type(screen.getByLabelText('Species'), species);
 };
 
@@ -101,7 +101,7 @@ describe('AddPlantPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add plant' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not add the plant');
-    expect(screen.getByLabelText('Nickname')).toHaveValue('Fernie');
+    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Fernie');
 
     failing = false;
     await user.click(screen.getByRole('button', { name: 'Add plant' }));
@@ -211,10 +211,10 @@ describe('AddPlantPage: identify from photo', () => {
     await user.click(await screen.findByRole('button', { name: /Swiss cheese plant/ }));
 
     expect(screen.getByLabelText('Species')).toHaveValue('Swiss cheese plant');
-    expect(screen.getByLabelText('Nickname')).toHaveValue('');
+    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('');
     expect(bodies).toHaveLength(0);
 
-    await user.type(screen.getByLabelText('Nickname'), 'Monty');
+    await user.type(screen.getByLabelText('Nickname (optional)'), 'Monty');
     await user.click(screen.getByRole('button', { name: 'Add plant' }));
     await screen.findByText('Plant page');
     expect(bodies[0]).toMatchObject({ nickname: 'Monty', speciesLabel: 'Swiss cheese plant' });
@@ -227,7 +227,7 @@ describe('AddPlantPage: starting from the bottom nav and loading', () => {
     renderAdd();
 
     expect(await screen.findByRole('button', { name: 'Identify from photo' })).toBeVisible();
-    expect(screen.getByLabelText('Nickname')).toBeVisible();
+    expect(screen.getByLabelText('Nickname (optional)')).toBeVisible();
     expect(screen.getByRole('status', { name: 'Loading your rooms' })).toBeVisible();
   });
 
@@ -264,5 +264,19 @@ describe('Home "Add plant" button', () => {
     await user.click(await screen.findByRole('link', { name: 'Add plant' }));
 
     expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
+  });
+});
+
+describe('AddPlantPage without a nickname', () => {
+  it('labels the field optional and sends null when it is left empty', async () => {
+    const bodies = fakeCreatePlant();
+    const user = userEvent.setup();
+    renderAdd();
+
+    await user.type(await screen.findByLabelText('Species'), 'Boston fern');
+    await user.click(screen.getByRole('button', { name: 'Add plant' }));
+
+    expect(await screen.findByText('Plant page')).toBeVisible();
+    expect(bodies).toEqual([{ nickname: null, speciesLabel: 'Boston fern', roomId: null }]);
   });
 });

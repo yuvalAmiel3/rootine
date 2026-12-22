@@ -61,7 +61,7 @@ describe('the plant menu and the edit sheet', () => {
     const user = await openEdit();
 
     const sheet = await screen.findByRole('dialog', { name: 'Edit Monty' });
-    expect(sheet).toContainElement(screen.getByLabelText('Nickname'));
+    expect(sheet).toContainElement(screen.getByLabelText('Nickname (optional)'));
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -71,14 +71,14 @@ describe('the plant menu and the edit sheet', () => {
     fakePlantServer();
     renderDetail();
     const user = await openEdit();
-    await user.type(screen.getByLabelText('Nickname'), ' junior');
+    await user.type(screen.getByLabelText('Nickname (optional)'), ' junior');
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: 'Plant options' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Edit plant' }));
-    expect(await screen.findByLabelText('Nickname')).toHaveValue('Monty');
+    expect(await screen.findByLabelText('Nickname (optional)')).toHaveValue('Monty');
   });
 });
 
@@ -88,7 +88,7 @@ describe('editing a plant', () => {
     renderDetail();
     const user = await openEdit();
 
-    const nickname = screen.getByLabelText('Nickname');
+    const nickname = screen.getByLabelText('Nickname (optional)');
     await user.clear(nickname);
     await user.type(nickname, 'Big Monty');
     await user.selectOptions(screen.getByLabelText('Room'), bedroom.id);
@@ -97,7 +97,7 @@ describe('editing a plant', () => {
     expect(await screen.findByRole('heading', { name: 'Big Monty' })).toBeVisible();
     expect(await screen.findByText(bedroom.name)).toBeVisible();
     expect(bodies).toEqual([{ nickname: 'Big Monty', roomId: bedroom.id }]);
-    expect(screen.queryByLabelText('Nickname')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nickname (optional)')).not.toBeInTheDocument();
   });
 
   it('starts from the current values, and "No room" sends roomId null', async () => {
@@ -105,7 +105,7 @@ describe('editing a plant', () => {
     renderDetail();
     const user = await openEdit();
 
-    expect(screen.getByLabelText('Nickname')).toHaveValue('Monty');
+    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Monty');
     expect(screen.getByLabelText('Room')).toHaveValue(monty.roomId);
 
     await user.selectOptions(screen.getByLabelText('Room'), '');
@@ -120,7 +120,7 @@ describe('editing a plant', () => {
     renderDetail();
     const user = await openEdit();
 
-    await user.clear(screen.getByLabelText('Nickname'));
+    await user.clear(screen.getByLabelText('Nickname (optional)'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(bodies).toEqual([{ nickname: null, roomId: monty.roomId }]));
@@ -131,7 +131,7 @@ describe('editing a plant', () => {
     renderDetail();
     const user = await openEdit();
 
-    await user.type(screen.getByLabelText('Nickname'), ' junior');
+    await user.type(screen.getByLabelText('Nickname (optional)'), ' junior');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByRole('heading', { name: 'Monty' })).toBeVisible();
@@ -151,11 +151,11 @@ describe('editing a plant', () => {
     );
     renderDetail();
     const user = await openEdit();
-    await user.type(screen.getByLabelText('Nickname'), ' 2');
+    await user.type(screen.getByLabelText('Nickname (optional)'), ' 2');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save');
-    expect(screen.getByLabelText('Nickname')).toHaveValue('Monty 2');
+    expect(screen.getByLabelText('Nickname (optional)')).toHaveValue('Monty 2');
 
     failing = false;
     await user.click(screen.getByRole('button', { name: 'Save' }));
