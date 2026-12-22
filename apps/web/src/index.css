@@ -170,9 +170,22 @@
   gap: 20px;
   z-index: 100;
 }
+/* The viewfinder's size, corner and colors are variables: the splash uses these defaults, the
+   Identifying screen sets bigger, white ones (components/plants/identifying-screen.tsx). The
+   defaults are in the components layer on purpose: unlayered CSS would beat Tailwind's utility
+   classes, and the Identifying screen sets them with utility classes. */
+@layer components {
+  .splash-vf {
+    --vf-size: 128px;
+    --vf-corner: 22px;
+    --vf-weight: 3px;
+    --vf-radius: 8px;
+    --vf-color: var(--accent);
+  }
+}
 .splash-vf {
-  width: 128px;
-  height: 128px;
+  width: var(--vf-size);
+  height: var(--vf-size);
   position: relative;
   display: flex;
   align-items: center;
@@ -180,10 +193,10 @@
 }
 .splash-corner {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: var(--vf-corner);
+  height: var(--vf-corner);
   border-style: solid;
-  border-color: var(--accent);
+  border-color: var(--vf-color);
 }
 .splash-scan {
   position: absolute;
@@ -191,7 +204,7 @@
   right: 14px;
   height: 2px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--vf-scan, var(--accent));
   top: 10px;
   /* One cycle: down, then back up. The end of a cycle is when the splash may leave. */
   animation: splash-scan 1.8s ease-in-out infinite;
@@ -201,7 +214,7 @@
     top: 10px;
   }
   50% {
-    top: 114px;
+    top: calc(var(--vf-size) - 14px);
   }
   100% {
     top: 10px;
