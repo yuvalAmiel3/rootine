@@ -20,11 +20,11 @@ const fern = { commonName: 'Boston fern', scientificName: 'Nephrolepis exaltata'
 const answer = (body: JsonBodyType, status = 200) =>
   server.use(http.post('/api/plants/identify', () => HttpResponse.json(body, { status })));
 
-async function choosePhoto(onPick = vi.fn()) {
+async function choosePhoto(onPick = vi.fn(), onPhoto = vi.fn()) {
   const user = userEvent.setup();
-  render(<IdentifyFromPhoto onPick={onPick} />);
+  render(<IdentifyFromPhoto onPick={onPick} onPhoto={onPhoto} />);
   await user.upload(screen.getByLabelText('Photo to identify'), new File(['x'], 'plant.jpg', { type: 'image/jpeg' }));
-  return { user, onPick };
+  return { user, onPick, onPhoto };
 }
 
 beforeEach(() => {
@@ -48,10 +48,24 @@ describe('IdentifyFromPhoto', () => {
 
     await user.click(screen.getByRole('button', { name: 'How it works' }));
 
-    const sheet = await screen.findByRole('dialog', { name: 'How plant identification works' });
+    const sheet = await screen.findByRole('dialog', { name: 'How photos work' });
     expect(sheet).toHaveTextContent('Google Gemini');
     expect(sheet).toHaveTextContent(/free tier/i);
     expect(sheet).toHaveTextContent(/improve Google's services/);
+  });
+
+  it('the sheet says a saved photo can be seen by anyone with its link, and that deleting the plant deletes it', async () => {
+    const user = userEvent.setup();
+    render(<IdentifyFromPhoto onPick={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: 'How it works' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'How photos work' });
+    expect(sheet).toHaveTextContent(/Anyone who has the exact link/);
+    expect(sheet).toHaveTextContent(/no login on photo links/);
+    expect(sheet).toHaveTextContent(/Delete the plant and its photo is deleted too/);
+    expect(sheet).toHaveTextContent(/If you don't add the plant, nothing is saved/);
+    expect(sheet).not.toHaveTextContent(/does not keep it/);
   });
 
   it('takes any photo from camera or gallery: the input has no capture attribute', () => {
@@ -192,6 +206,28 @@ describe('IdentifyFromPhoto', () => {
     answer(body, status);
     await choosePhoto();
     expect(await screen.findByRole('alert')).toHaveTextContent(expected);
+  });
+
+  it('hands the shrunk photo to the form once it has been identified, so the form can save it', async () => {
+    const shrunk = new Blob(['shrunk'], { type: 'image/jpeg' });
+    resize.mockResolvedValue(shrunk);
+    answer({ isPlant: true, candidates: [monstera], note: null });
+    const onPhoto = vi.fn();
+
+    await choosePhoto(vi.fn(), onPhoto);
+
+    await screen.findByRole('group', { name: 'Possible matches' });
+    expect(onPhoto).toHaveBeenCalledExactlyOnceWith(shrunk);
+  });
+
+  it('does not hand over a photo that could not be identified', async () => {
+    answer({ message: 'Too many' }, 429);
+    const onPhoto = vi.fn();
+
+    await choosePhoto(vi.fn(), onPhoto);
+
+    await screen.findByRole('alert');
+    expect(onPhoto).not.toHaveBeenCalled();
   });
 
   it('shows a plain message when the network is down', async () => {
