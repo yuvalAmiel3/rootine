@@ -25,18 +25,25 @@ describe('PlantCard', () => {
     expect(screen.getAllByText('Monstera')).toHaveLength(1);
   });
 
-  it('writes the species and the room on one line under the name', () => {
+  it('gives the name up to two lines, and the species and the room a line each', () => {
     render(
       <MemoryRouter>
         <PlantCard
-          plant={makePlant({ nickname: 'Monty', speciesLabel: 'Monstera' })}
+          plant={makePlant({ nickname: 'Madagascar dragon tree', speciesLabel: 'Dracaena marginata' })}
           roomName="Living room"
         />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Monty')).toBeVisible();
-    expect(screen.getByText('Monstera').parentElement).toHaveTextContent('Monstera · Living room');
+    const name = screen.getByText('Madagascar dragon tree').closest('strong')!;
+    const species = screen.getByText('Dracaena marginata').parentElement!;
+    const room = screen.getByText('Living room').parentElement!;
+    expect(name).toHaveClass('line-clamp-2');
+    // Three separate lines: a long species name cannot cut the room off.
+    expect(new Set([name, species, room]).size).toBe(3);
+    expect(species).toHaveClass('truncate');
+    expect(room).toHaveClass('truncate');
+    expect(species.parentElement).toBe(room.parentElement);
   });
 
   it('shows only the room under a name that is the species', () => {
@@ -60,14 +67,57 @@ describe('PlantCard', () => {
           <PlantCard plant={plant} roomName={roomName} />
         </MemoryRouter>,
       );
-      const classes = container.querySelector('a')!.className;
+      const link = container.querySelector('a')!;
       unmount();
-      return classes;
+      return ['aspect-[5/6]', 'rounded-card', 'overflow-hidden', 'block'].map((c) =>
+        link.classList.contains(c),
+      );
     };
 
-    const full = shape(makePlant({ nickname: 'Monty', photoUrl: '/p.jpg' }), 'Living room');
-    expect(full).toContain('aspect-[5/6]');
-    expect(shape(makePlant({ nickname: null, photoUrl: null }))).toBe(full);
+    const all = [true, true, true, true];
+    expect(shape(makePlant({ nickname: 'Monty', photoUrl: '/p.jpg' }), 'Living room')).toEqual(all);
+    expect(shape(makePlant({ nickname: null, photoUrl: null }))).toEqual(all);
+    expect(shape(makePlant({ nickname: 'Monty', photoUrl: null }), 'Kitchen')).toEqual(all);
+  });
+
+  it('puts white text on a gradient over a photo', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <PlantCard plant={makePlant({ photoUrl: '/p.jpg' })} roomName="Kitchen" />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.bg-gradient-to-t')).toBeInTheDocument();
+    expect(container.querySelector('.text-white')).toBeInTheDocument();
+  });
+
+  it('is a light soft-green tile with a leaf and dark text, and no gradient, without a photo', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <PlantCard plant={makePlant({ photoUrl: null })} roomName="Kitchen" />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.bg-gradient-to-t')).not.toBeInTheDocument();
+    expect(container.querySelector('.text-white')).not.toBeInTheDocument();
+    expect(container.querySelector('a')).toHaveClass('bg-accent');
+    expect(container.querySelector('svg')).toBeInTheDocument();
+    expect(container.querySelector('strong')!.parentElement).toHaveClass('text-foreground');
+  });
+
+  it('keeps Hebrew names, species and rooms in their own <bdi>, so the text around them keeps its order', () => {
+    render(
+      <MemoryRouter>
+        <PlantCard
+          plant={makePlant({ nickname: 'מונטי', speciesLabel: 'מונסטרה' })}
+          roomName="סלון"
+        />
+      </MemoryRouter>,
+    );
+
+    for (const text of ['מונטי', 'מונסטרה', 'סלון']) {
+      expect(screen.getByText(text).tagName).toBe('BDI');
+    }
   });
 
   it('describes a plant photo with both names, or just the species', () => {

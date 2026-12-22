@@ -30,7 +30,8 @@ function Chip({
   );
 }
 
-// "All" plus one chip per room, written like "Living room · 3". Scrolls sideways when full:
+// "All" plus one chip per room, written like "Living room · 3". The room name is in <bdi>: a
+// Hebrew or Arabic name must not pull the " · 3" after it to its other side. Scrolls sideways when full:
 // no scrollbar, and a fade on the right edge while there is more to see.
 export function RoomChips({
   rooms,
@@ -73,7 +74,7 @@ export function RoomChips({
               selected={room.id === selectedRoomId}
               onClick={() => onSelect(room.id)}
             >
-              {room.name} · {room.plantCount}
+              <bdi>{room.name}</bdi> · {room.plantCount}
             </Chip>
           ))}
           <Chip selected={addingRoom} onClick={() => setAddingRoom((open) => !open)}>

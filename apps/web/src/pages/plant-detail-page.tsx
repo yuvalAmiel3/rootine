@@ -107,11 +107,11 @@ export function PlantDetailPage() {
         {/* Without a nickname the species is the title, so it is not repeated above it. */}
         {name !== plant.data.speciesLabel && (
           <span className="text-xs font-semibold uppercase tracking-widest text-primary [overflow-wrap:anywhere]">
-            {plant.data.speciesLabel}
+            <bdi>{plant.data.speciesLabel}</bdi>
           </span>
         )}
         <h1 className="text-4xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">
-          {name}
+          <bdi>{name}</bdi>
         </h1>
         <p
           className={cn(
@@ -120,7 +120,7 @@ export function PlantDetailPage() {
           )}
         >
           <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          {plant.data.roomId ? (roomName ?? '') : 'No room'}
+          {plant.data.roomId ? <bdi>{roomName ?? ''}</bdi> : 'No room'}
         </p>
       </div>
 

@@ -32,6 +32,21 @@ describe('PlantDetailPage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('isolates user-entered right-to-left text, so Hebrew does not reorder the text around it', async () => {
+    server.use(
+      http.get('/api/plants/:id', () =>
+        HttpResponse.json({
+          plant: makePlant({ nickname: 'מונטי', speciesLabel: 'מונסטרה', roomId: null }),
+        }),
+      ),
+    );
+    renderDetail('/plants/p-monty');
+
+    const title = await screen.findByRole('heading', { name: 'מונטי' });
+    expect(within(title).getByText('מונטי').tagName).toBe('BDI');
+    expect(screen.getByText('מונסטרה').tagName).toBe('BDI');
+  });
+
   it('shows the species as the title, once, for a plant without a nickname', async () => {
     server.use(
       http.get('/api/plants/:id', () =>

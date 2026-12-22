@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { testUser } from '@/test/handlers';
+import { hello } from '@/test/hello';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import App from './App';
@@ -48,7 +49,7 @@ describe('App on load', () => {
     signedInAs(testUser);
     renderWithClient(<App />, { route: '/profile' });
 
-    expect(await screen.findByText('Hello, Ada')).toBeVisible();
+    expect(await screen.findByText(hello('Ada'))).toBeVisible();
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
   });
@@ -57,7 +58,7 @@ describe('App on load', () => {
     signedInAs({ ...testUser, displayName: null });
     renderWithClient(<App />, { route: '/profile' });
 
-    expect(await screen.findByText('Hello, ada@example.com')).toBeVisible();
+    expect(await screen.findByText(hello('ada@example.com'))).toBeVisible();
   });
 
   it('shows an error with a Retry button when the session check fails', async () => {
@@ -150,7 +151,7 @@ describe('App signing out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
     expect(await screen.findByLabelText('Email')).toBeVisible();
-    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+    expect(screen.queryByText(hello('Ada'))).not.toBeInTheDocument();
   });
 
   it('stays signed in and says so when logout fails', async () => {
@@ -161,7 +162,7 @@ describe('App signing out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
-    expect(screen.getByText('Hello, Ada')).toBeVisible();
+    expect(screen.getByText(hello('Ada'))).toBeVisible();
   });
   it('goes back to the home screen after logout, so the next login does not land on /profile', async () => {
     signedInAs(testUser);
@@ -181,12 +182,12 @@ describe('App signing out', () => {
     // Sign in again: the address was reset, so the user lands on home, not on the profile.
     await fillLogin();
     expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
-    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+    expect(screen.queryByText(hello('Ada'))).not.toBeInTheDocument();
 
     // And Back does not return to the profile: the logout replaced that history entry.
     await user.click(screen.getByRole('button', { name: 'Browser back' }));
     expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
-    expect(screen.queryByText('Hello, Ada')).not.toBeInTheDocument();
+    expect(screen.queryByText(hello('Ada'))).not.toBeInTheDocument();
   });
 
 });
