@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { identificationResultSchema, type IdentificationResult, type PlantCondition } from '@rootine/shared';
 import { modelAnswerSchema } from './identification-condition';
 import { LlmOutputError, type LlmProvider } from '../../ai/llm-provider';
@@ -59,6 +60,18 @@ describe('PlantIdentificationService', () => {
 
     expect(result.condition).toEqual({ status: 'unclear', symptoms: [], note: null });
     expect(identificationResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it('does not fail when the answer has no condition at all: the result says "unclear"', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { service } = serviceAnswering({ isPlant: true, candidates: [monstera], note: null } as unknown as IdentificationResult);
+
+    const result = await service.identify(image);
+
+    expect(result.candidates).toEqual([monstera]);
+    expect(result.condition).toEqual({ status: 'unclear', symptoms: [], note: null });
+    expect(identificationResultSchema.safeParse(result).success).toBe(true);
+    warn.mockRestore();
   });
 
   it('keeps a valid condition as the model gave it', async () => {

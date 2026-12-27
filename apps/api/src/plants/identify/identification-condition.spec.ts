@@ -52,12 +52,30 @@ describe('modelAnswerSchema', () => {
 });
 
 describe('repairCondition', () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   const condition = (c: Partial<ModelCondition>): ModelCondition => ({ status: 'healthy', symptoms: [], note: null, ...c });
 
   it('leaves a valid condition as it is', () => {
     const valid = { status: 'symptom' as const, symptoms: ['brown_tips' as const, 'drooping' as const], note: 'Tips look dry.' };
     expect(repairCondition(condition(valid), true)).toEqual(valid);
     expect(repairCondition(condition({ note: 'Looks good.' }), true)).toEqual({ status: 'healthy', symptoms: [], note: 'Looks good.' });
+  });
+
+  it.each([
+    ['undefined (the answer never went through modelAnswerSchema)', undefined],
+    ['null', null],
+    ['a string', 'healthy'],
+    ['an object with no symptoms list', { status: 'healthy', note: null }],
+    ['a symptom outside the list', { status: 'symptom', symptoms: ['wilting'], note: null }],
+  ])('never throws on a condition that is %s: it says "unclear" with no symptoms and a null note', (_label, input) => {
+    expect(() => repairCondition(input, true)).not.toThrow();
+    expect(repairCondition(input, true)).toEqual(unclear);
+    expect(warn).toHaveBeenCalled();
   });
 
   it('says "unclear" and nothing else when it is not a plant, whatever the model claimed', () => {

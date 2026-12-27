@@ -8,6 +8,9 @@ const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('fake png body')]);
 const monstera = { commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.9 };
 const pothos = { commonName: 'Golden pothos', scientificName: null, confidence: 0.4 };
+const healthy = { status: 'healthy', symptoms: [], note: null };
+const drying = { status: 'symptom', symptoms: ['brown_tips', 'drooping'], note: 'The leaf tips look dry.' };
+const unclear = { status: 'unclear', symptoms: [], note: null };
 
 // A stand-in for Gemini: the tests decide what it answers. No network is ever used.
 const llm = { isConfigured: true, generateStructured: jest.fn() };
@@ -38,7 +41,7 @@ describe('POST /api/plants/identify (e2e)', () => {
   beforeEach(async () => {
     await testApp.resetDb();
     llm.isConfigured = true;
-    llm.generateStructured.mockReset().mockResolvedValue({ isPlant: true, candidates: [monstera], note: null });
+    llm.generateStructured.mockReset().mockResolvedValue({ isPlant: true, candidates: [monstera], note: null, condition: healthy });
     ann = await signUp(testApp, 'ann@example.com');
     bob = await signUp(testApp, 'bob@example.com');
   });
@@ -100,27 +103,46 @@ describe('POST /api/plants/identify (e2e)', () => {
 
   describe('the result', () => {
     it('returns the candidates, most confident first', async () => {
-      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [pothos, monstera], note: null });
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [pothos, monstera], note: null, condition: drying });
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [monstera, pothos], note: null });
+      expect(res.body).toEqual({ isPlant: true, candidates: [monstera, pothos], note: null, condition: drying });
     });
 
     it('returns "not a plant" with an empty list even if the model listed candidates', async () => {
-      llm.generateStructured.mockResolvedValue({ isPlant: false, candidates: [monstera], note: 'A table.' });
+      llm.generateStructured.mockResolvedValue({ isPlant: false, candidates: [monstera], note: 'A table.', condition: healthy });
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: false, candidates: [], note: 'A table.' });
+      // Nothing to assess: a health claim about a table is dropped.
+      expect(res.body).toEqual({ isPlant: false, candidates: [], note: 'A table.', condition: unclear });
     });
 
     it('returns "a plant, but not identified" as a normal answer', async () => {
-      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [], note: 'Too blurry.' });
+      const blurry = { status: 'unclear', symptoms: [], note: 'Too blurry to judge the leaves.' };
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [], note: 'Too blurry.', condition: blurry });
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [], note: 'Too blurry.' });
+      expect(res.body).toEqual({ isPlant: true, candidates: [], note: 'Too blurry.', condition: blurry });
+    });
+
+    it('still answers 200 with "unclear" when the model gave no condition at all', async () => {
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [monstera], note: null });
+
+      const res = await identify(ann.cookie).expect(200);
+
+      expect(res.body).toEqual({ isPlant: true, candidates: [monstera], note: null, condition: unclear });
+    });
+
+    it('still answers 200 with "unclear" when the condition contradicts itself', async () => {
+      const contradictory = { status: 'healthy', symptoms: ['drooping'], note: 'Looks fine.' };
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [monstera], note: null, condition: contradictory });
+
+      const res = await identify(ann.cookie).expect(200);
+
+      expect(res.body).toEqual({ isPlant: true, candidates: [monstera], note: null, condition: unclear });
     });
 
     it('saves nothing: no plants are created', async () => {

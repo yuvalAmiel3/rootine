@@ -27,15 +27,22 @@ const looseConditionSchema = z.object({
 export type ModelCondition = z.infer<typeof looseConditionSchema>;
 
 /**
- * A condition that is missing, or not even this shape (a symptom outside the list, a wrong type),
- * becomes "unclear" instead of failing the whole identification. preprocess (not `.catch`) so the JSON
- * schema sent to Gemini stays plain, with no `default`. Logs that it happened, never the answer.
+ * Reads a condition of unknown shape. One that is missing, or not even this shape (a symptom outside
+ * the list, a wrong type), becomes "unclear" instead of failing the identification. Logs that it
+ * happened, never the answer.
  */
-const modelConditionSchema = z.preprocess((value) => {
-  if (looseConditionSchema.safeParse(value).success) return value;
+function readCondition(value: unknown): ModelCondition {
+  const read = looseConditionSchema.safeParse(value);
+  if (read.success) return read.data;
   logger.warn('The model returned a condition that could not be read; using "unclear"');
   return UNCLEAR;
-}, looseConditionSchema);
+}
+
+/**
+ * Applies readCondition while the answer is parsed. preprocess (not `.catch`) so the JSON schema sent
+ * to Gemini stays plain, with no `default`.
+ */
+const modelConditionSchema = z.preprocess(readCondition, looseConditionSchema);
 
 /** What we ask the model for: the shared result with the looser condition. */
 export const modelAnswerSchema = identificationResultSchema.extend({ condition: modelConditionSchema });
@@ -45,7 +52,9 @@ const MAX_SYMPTOMS = 3;
 const MAX_NOTE = 200;
 
 /**
- * Turns the model's condition into a valid `PlantCondition`. Every repair moves toward less
+ * Turns the model's condition into a valid `PlantCondition`. It never throws: the input is read first
+ * (see readCondition), so a missing or unreadable condition is "unclear" even when the answer did not
+ * come through modelAnswerSchema (a test double, a future provider). Every repair moves toward less
  * certainty, never toward a claim:
  *  - not a plant: nothing to assess, so "unclear".
  *  - duplicate symptoms are merged and only the first 3 are kept.
@@ -54,8 +63,9 @@ const MAX_NOTE = 200;
  *    threw away.
  *  - a note is trimmed, cut to 200 characters, and an empty one becomes null.
  */
-export function repairCondition(condition: ModelCondition, isPlant: boolean): PlantCondition {
+export function repairCondition(input: unknown, isPlant: boolean): PlantCondition {
   if (!isPlant) return UNCLEAR;
+  const condition = readCondition(input);
 
   const symptoms = [...new Set(condition.symptoms)].slice(0, MAX_SYMPTOMS);
   const consistent = condition.status === 'symptom' ? symptoms.length > 0 : symptoms.length === 0;
