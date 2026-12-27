@@ -1,5 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createPlantSchema, type IdentificationCandidate, type Plant, type Room } from '@rootine/shared';
+import {
+  createPlantSchema,
+  type IdentificationCandidate,
+  type Plant,
+  type PlantCondition,
+  type Room,
+} from '@rootine/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -51,7 +57,11 @@ export function AddPlantForm({
   // "Don't save the photo": the photo stays on screen (it is what was identified) but is not uploaded.
   const [keepPhoto, setKeepPhoto] = useState(true);
   // The answer of the identification, with the match that is chosen. null: the plain view.
-  const [identified, setIdentified] = useState<{ candidates: IdentificationCandidate[]; selected: number } | null>(null);
+  const [identified, setIdentified] = useState<{
+    candidates: IdentificationCandidate[];
+    condition: PlantCondition;
+    selected: number;
+  } | null>(null);
   // Once the photo picker has been used, it is not opened again by autoStart when the plain view comes back.
   const [usedIdentify, setUsedIdentify] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -150,6 +160,7 @@ export function AddPlantForm({
         <IdentifyResult
           photoUrl={photo.url}
           candidates={identified.candidates}
+          condition={identified.condition}
           selected={identified.selected}
           onSelect={chooseMatch}
           onTypeIt={() => {
@@ -192,7 +203,7 @@ export function AddPlantForm({
             autoStart={identifyAtStart && !usedIdentify}
             onIdentified={(result) => {
               setUsedIdentify(true);
-              setIdentified({ candidates: result.candidates, selected: 0 });
+              setIdentified({ candidates: result.candidates, condition: result.condition, selected: 0 });
               setValue('speciesLabel', result.candidates[0]!.commonName, { shouldValidate: true });
             }}
             onPhoto={(blob) => {

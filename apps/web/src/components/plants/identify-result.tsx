@@ -1,12 +1,14 @@
-import type { IdentificationCandidate } from '@rootine/shared';
+import type { IdentificationCandidate, PlantCondition } from '@rootine/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Viewfinder } from '@/components/brand/viewfinder';
 import { BackButton } from '@/components/layout/back-button';
 import { confidenceWord, matchLabel } from '@/lib/confidence';
+import { cn } from '@/lib/utils';
+import { IdentifyCondition } from './identify-condition';
 
 // The screen after a photo was identified: the user's photo on top and a sheet over its lower
-// edge with the best match (pill, name, scientific name), the form fields (children), the main
+// edge with the best match (pill, name, scientific name), what the photo shows about the plant's
+// health (IdentifyCondition; it describes the photo, so it stays when another match is chosen), the form fields (children), the main
 // button (action, sticky at the bottom while the sheet scrolls) and "Not it? See N other
 // matches". Choosing another match swaps it in as the title; the old title joins the list.
 // Nothing here saves anything: the fields and the button belong to the add form.
@@ -15,6 +17,7 @@ import { confidenceWord, matchLabel } from '@/lib/confidence';
 export function IdentifyResult({
   photoUrl,
   candidates,
+  condition,
   selected,
   onSelect,
   onTypeIt,
@@ -24,6 +27,7 @@ export function IdentifyResult({
 }: {
   photoUrl: string;
   candidates: IdentificationCandidate[];
+  condition: PlantCondition;
   selected: number;
   onSelect: (index: number) => void;
   /** "None of these": go on to the plain form and type the species. */
@@ -69,16 +73,16 @@ export function IdentifyResult({
       <div className="relative">
         <img src={photoUrl} alt="Your photo" className="h-[44vh] max-h-[26rem] min-h-64 w-full object-cover" />
         <BackButton className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4" />
-        {/* The corners only (the scan line is for the Identifying screen), centred in the part of
-            the photo that the sheet does not cover. The wrapper does the positioning: .splash-vf has
-            its own position, which would win over a utility class on the viewfinder itself. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex items-center justify-center">
-          <Viewfinder className="[--vf-color:#fff] [--vf-corner:2rem] [--vf-radius:0.875rem] [--vf-size:9rem] [--vf-weight:3px] [&_.splash-scan]:hidden" />
-        </div>
       </div>
 
       <div className="relative -mt-6 grid gap-4 rounded-t-sheet bg-background px-screen pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-        <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+        <p
+          className={cn(
+            'inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+            // Green only when the model is fairly sure: a green pill on a weak guess would overclaim.
+            best.confidence >= 0.5 ? 'bg-ok-soft text-ok-ink' : 'bg-accent text-accent-foreground',
+          )}
+        >
           <Check className="size-3.5" aria-hidden="true" />
           {matchLabel(best.confidence)}
         </p>
@@ -88,6 +92,8 @@ export function IdentifyResult({
           </h1>
           {best.scientificName && <p className="text-muted-foreground italic">{best.scientificName}</p>}
         </div>
+
+        <IdentifyCondition condition={condition} />
 
         {children}
         {photoNote}

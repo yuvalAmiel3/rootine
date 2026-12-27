@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroom, healthyCondition, makePlant, makeRoom, sampleRooms } from '@/test/fixtures';
+import { bedroom, healthyCondition, makePlant, makeRoom, sampleRooms, symptomCondition } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import { AddPlantPage } from './add-plant-page';
@@ -283,6 +283,33 @@ describe('AddPlantPage: the identify result sheet', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Add a plant' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Identify from photo' })).not.toBeInTheDocument();
+  });
+
+  it('shows what the photo shows about health, and keeps it when another match is chosen', async () => {
+    stubUrls();
+    server.use(
+      http.post('/api/plants/identify', () =>
+        HttpResponse.json({ isPlant: true, candidates: [swiss, pothos], note: null, condition: symptomCondition }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAdd();
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    expect(screen.getByRole('region', { name: 'Yellow leaves spotted' })).toBeVisible();
+    expect(screen.getByText('Very likely a match')).toHaveClass('bg-ok-soft');
+
+    await user.click(screen.getByRole('button', { name: 'Not it? See 1 other match' }));
+    await user.click(screen.getByRole('button', { name: /Golden pothos/ }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Golden pothos' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Yellow leaves spotted' })).toBeVisible(); // it is about the photo
+  });
+
+  it('a healthy photo shows the green pill on the sheet', async () => {
+    await openSheet(swiss);
+    expect(screen.getByText('No problems spotted')).toBeVisible();
   });
 
   it('"Not it?" lists the other matches, with confidence words and no percentages, and picking one swaps it in', async () => {
