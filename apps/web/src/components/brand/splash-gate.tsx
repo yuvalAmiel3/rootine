@@ -26,8 +26,9 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Covers the app with the loading screen while the session check runs.
-//  - `ready`: the check finished (signed in, signed out or failed). The app is rendered under the
-//    splash as soon as it is ready, so leaving only has to uncover it.
+//  - `ready`: the check finished (signed in, signed out or failed). The app is mounted when the
+//    splash starts to leave (not before), so what the app animates on arrival, like the Welcome
+//    screen, is seen from its first frame, through the fade, instead of playing behind the splash.
 //  - First load in a browser session: the wordmark rises in and the splash stays at least MIN_MS, so
 //    the brand moment is seen even when the check is quick; then it fades out.
 //  - Later loads: the wordmark is already in place, and the splash fades out as soon as the check is done.
@@ -69,11 +70,12 @@ export function SplashGate({
 
   // Reduced motion: no fade either, the splash just goes.
   const covered = phase !== 'gone' && !(reduced && canLeave);
+  // Nothing is mounted under the splash while it holds: it cannot be focused, read out or animate unseen.
+  const showApp = ready && (leaving || !covered);
 
   return (
     <>
-      {/* inert: nothing under the splash can be focused or read out while it is up */}
-      <div inert={covered && !leaving ? true : undefined}>{ready && children}</div>
+      {showApp && children}
       {covered && <SplashScreen still={!first} leaving={leaving} onLeft={() => setPhase('gone')} />}
     </>
   );

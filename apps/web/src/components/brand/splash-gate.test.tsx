@@ -29,14 +29,42 @@ afterEach(() => {
 });
 
 describe('SplashGate', () => {
-  it('shows the status label while the check runs, and the app only once it is done', () => {
+  it('shows the status label while the check runs, and the app only once it is done and the splash starts to leave', () => {
+    vi.useFakeTimers();
     sessionStorage.clear();
     const { rerender } = render(gate(false));
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading Rootine');
     expect(screen.queryByText('The app')).not.toBeInTheDocument();
 
+    // The check is done, but the first load holds the wordmark: the app is not mounted yet, so
+    // whatever it animates on arrival (the Welcome screen) does not play where nobody can see it.
     rerender(gate(true));
+    expect(screen.queryByText('The app')).not.toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(699));
+    expect(screen.queryByText('The app')).not.toBeInTheDocument();
+
+    // The splash starts to fade: the app arrives with it, under the fade.
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.getByRole('status')).toHaveClass('splash-fading');
+    expect(screen.getByText('The app')).toBeInTheDocument();
+  });
+
+  it('on a later load the app is mounted as soon as the check is done, under the fading splash', () => {
+    sessionStorage.setItem(SEEN, '1');
+    const { rerender } = render(gate(false));
+    expect(screen.queryByText('The app')).not.toBeInTheDocument();
+
+    rerender(gate(true));
+
+    expect(screen.getByRole('status')).toHaveClass('splash-fading');
+    expect(screen.getByText('The app')).toBeInTheDocument();
+  });
+
+  it('a failed check mounts the app at once', () => {
+    sessionStorage.clear();
+    render(gate(true, true));
+
     expect(screen.getByText('The app')).toBeInTheDocument();
   });
 
