@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AuthCard } from '@/components/auth/auth-card';
 import { SplashGate } from '@/components/brand/splash-gate';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ScrollManager } from '@/components/layout/scroll-manager';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
 import { SignedInRoutes } from './signed-in-routes';
@@ -44,9 +45,12 @@ function App() {
   const me = useMe();
 
   return (
-    <SplashGate ready={!me.isPending} failed={me.isError}>
-      <Screen me={me} />
-    </SplashGate>
+    <>
+      <ScrollManager />
+      <SplashGate ready={!me.isPending} failed={me.isError}>
+        <Screen me={me} />
+      </SplashGate>
+    </>
   );
 }
 
