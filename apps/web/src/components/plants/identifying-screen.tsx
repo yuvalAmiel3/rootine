@@ -1,11 +1,36 @@
+import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Viewfinder } from '@/components/brand/viewfinder';
 
-// The full-screen view while the photo is being identified: the user's own photo, blurred and
-// darkened behind, and sharp in the middle inside the viewfinder corners with the scan line.
-// It is a modal dialog (a real one: focus stays inside, Esc and Cancel both cancel, the page
-// behind does not scroll or get read out). Focus starts on Cancel, the only button.
-// Under prefers-reduced-motion the scan line and the pulsing dots stand still.
+// The full-screen view while the photo is being identified: the user's own photo fills the screen,
+// with the viewfinder corners and a scan line over it, a round Cancel button top-left, and a light
+// sheet at the bottom with three dots, the heading and a line that changes every couple of seconds.
+// It is a modal dialog (a real one: focus stays inside, Esc and the Cancel button both cancel, the
+// page behind does not scroll or get read out). Focus starts on the Cancel button, the only button.
+// Under prefers-reduced-motion nothing moves: no scan line, the dots just appear, and the first
+// line stays.
+const LINES = ['Finding the leaves…', 'Matching the species…', 'Checking how it looks…'];
+const LINE_MS = 2200;
+
+const reducedMotion = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function useCyclingLine() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % LINES.length), LINE_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return LINES[index];
+}
+
+// One warn dot and two ok dots, popping in one after the other (the delays are written out so
+// Tailwind sees the class names).
+const DOTS = ['bg-warn delay-0', 'bg-ok delay-150', 'bg-ok delay-300'];
+
 export function IdentifyingScreen({
   open,
   preview,
@@ -15,57 +40,59 @@ export function IdentifyingScreen({
   preview: string;
   onCancel: () => void;
 }) {
+  const line = useCyclingLine();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Content
-          className="fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-night px-screen pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-night-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
-        >
-          {/* The photo again, as a blurred backdrop. Decorative: the sharp copy is the content. */}
+        <DialogPrimitive.Content className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-night outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
+          {/* The photo, as it is: decorative, since the heading says what is happening. */}
           <img
             src={preview}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 size-full scale-125 object-cover blur-2xl"
+            className="absolute inset-0 size-full object-cover"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-night/80" />
-
-          <div className="relative flex w-full max-w-md flex-1 flex-col items-center justify-center gap-8 text-center">
-            <Viewfinder className="[--vf-color:#fff] [--vf-corner:2.75rem] [--vf-radius:1.125rem] [--vf-scan:var(--scan)] [--vf-size:15rem] [--vf-weight:4px]">
-              <img
-                src={preview}
-                alt=""
-                className="absolute inset-[0.875rem] size-[calc(100%-1.75rem)] rounded-2xl object-cover"
-              />
-            </Viewfinder>
-
-            <div className="grid gap-2">
-              <DialogPrimitive.Title className="text-[1.625rem] leading-tight font-extrabold tracking-tight">
-                Looking closely at your plant
-              </DialogPrimitive.Title>
-              <DialogPrimitive.Description className="mx-auto max-w-72 text-base text-night-foreground/80">
-                Leaves, shape and colour. This usually takes a few seconds.
-              </DialogPrimitive.Description>
-            </div>
-
-            <div aria-hidden="true" className="flex gap-2">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="size-2 animate-pulse rounded-full bg-scan motion-reduce:animate-none"
-                  style={{ animationDelay: `${i * 0.25}s` }}
-                />
-              ))}
-            </div>
-          </div>
+          {/* A light shade under the Cancel button, so it reads on any photo. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-night/50 to-transparent"
+          />
 
           <button
             type="button"
             onClick={onCancel}
-            className="relative h-14 w-full max-w-md rounded-2xl border border-white/40 bg-white/10 text-base font-semibold text-night-foreground outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-night-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-night"
+            aria-label="Cancel"
+            className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-10 flex size-tap items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm outline-none transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            Cancel
+            <X aria-hidden="true" className="size-5" />
           </button>
+
+          {/* The frame covers the photo above the sheet: 28px at the sides, clear of the shade on top. */}
+          <div className="relative flex-1">
+            <div className="absolute inset-x-7 top-[calc(env(safe-area-inset-top)+5rem)] bottom-6">
+              <Viewfinder className="vf-band [--vf-color:var(--on-photo)] [--vf-corner:2.75rem] [--vf-h:100%] [--vf-radius:1.125rem] [--vf-scan:var(--scan)] [--vf-w:100%] [--vf-weight:4px]" />
+            </div>
+          </div>
+
+          <div className="relative flex min-h-50 flex-col items-center gap-3 rounded-t-sheet bg-background px-screen pt-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-center">
+            <div aria-hidden="true" className="flex gap-2">
+              {DOTS.map((classes) => (
+                <span
+                  key={classes}
+                  className={`size-2.5 animate-in rounded-full duration-300 fill-mode-both zoom-in-0 fade-in-0 motion-reduce:animate-none ${classes}`}
+                />
+              ))}
+            </div>
+            <DialogPrimitive.Title className="text-[1.625rem] leading-tight font-extrabold tracking-tight">
+              Looking closely
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description
+              key={line}
+              className="text-base text-muted-foreground animate-in fade-in-0 motion-reduce:animate-none"
+            >
+              {line}
+            </DialogPrimitive.Description>
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
