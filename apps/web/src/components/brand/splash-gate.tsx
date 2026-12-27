@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { SplashScreen } from './splash-screen';
 
 const SEEN_KEY = 'rootine-splash-seen';
-const SWEEP_MS = 700;
+// The wordmark's rise takes 600 ms (100 ms delay, 500 ms): hold a little longer so it is seen at rest,
+// then a 200 ms fade. Under a second in all, when the session check is quick.
+const MIN_MS = 700;
 const FADE_MS = 200;
 
 // sessionStorage can throw (blocked storage); the splash just behaves like a first load then.
@@ -26,12 +28,11 @@ const prefersReducedMotion = () =>
 // Covers the app with the loading screen while the session check runs.
 //  - `ready`: the check finished (signed in, signed out or failed). The app is rendered under the
 //    splash as soon as it is ready, so leaving only has to uncover it.
-//  - First load in a browser session: the splash always plays one full scan cycle (so the leaf is
-//    seen growing) and leaves at the end of a cycle, when the scan line is back at the top.
-//  - Later loads: a short brand moment every time. The splash is still (leaf complete, no scan line)
-//    and sweeps away as soon as the check is done, even if it was already done.
+//  - First load in a browser session: the wordmark rises in and the splash stays at least MIN_MS, so
+//    the brand moment is seen even when the check is quick; then it fades out.
+//  - Later loads: the wordmark is already in place, and the splash fades out as soon as the check is done.
 //  - A failed check leaves at once, so the error screen is not held back.
-//  - Reduced motion: no scan line, no minimum, and a short fade instead of the sweep.
+//  - Reduced motion: nothing animates and there is no minimum: the splash is gone as soon as the check is done.
 export function SplashGate({
   ready,
   failed,
@@ -44,38 +45,36 @@ export function SplashGate({
   const [first] = useState(() => !wasSeen());
   const [reduced] = useState(prefersReducedMotion);
   const [phase, setPhase] = useState<'showing' | 'leaving' | 'gone'>('showing');
+  const [minPassed, setMinPassed] = useState(!first || reduced);
 
   useEffect(() => {
-    if (phase === 'showing') markSeen();
-  }, [phase]);
+    markSeen();
+  }, []);
 
-  // Nothing makes us wait: leave as soon as the check is done. (Otherwise the end of a scan cycle
-  // moves phase to 'leaving', see onCycleEnd below.)
-  const leaving = phase === 'leaving' || (phase === 'showing' && ready && (failed || reduced || !first));
+  useEffect(() => {
+    if (minPassed) return;
+    const timer = setTimeout(() => setMinPassed(true), MIN_MS);
+    return () => clearTimeout(timer);
+  }, [minPassed]);
 
-  // Normally the end of the animation unmounts the splash; this is the backstop.
+  const canLeave = ready && (failed || minPassed);
+  const leaving = phase === 'leaving' || (phase === 'showing' && canLeave);
+
+  // Normally the end of the fade unmounts the splash; this is the backstop.
   useEffect(() => {
     if (!leaving) return;
-    const timer = setTimeout(() => setPhase('gone'), (reduced ? FADE_MS : SWEEP_MS) + 150);
+    const timer = setTimeout(() => setPhase('gone'), FADE_MS + 150);
     return () => clearTimeout(timer);
-  }, [leaving, reduced]);
+  }, [leaving]);
 
-  const covered = phase !== 'gone';
+  // Reduced motion: no fade either, the splash just goes.
+  const covered = phase !== 'gone' && !(reduced && canLeave);
 
   return (
     <>
       {/* inert: nothing under the splash can be focused or read out while it is up */}
       <div inert={covered && !leaving ? true : undefined}>{ready && children}</div>
-      {covered && (
-        <SplashScreen
-          still={!first}
-          leaving={leaving ? (reduced ? 'fade' : 'sweep') : undefined}
-          onCycleEnd={() => {
-            if (phase === 'showing' && ready) setPhase('leaving');
-          }}
-          onLeft={() => setPhase('gone')}
-        />
-      )}
+      {covered && <SplashScreen still={!first} leaving={leaving} onLeft={() => setPhase('gone')} />}
     </>
   );
 }

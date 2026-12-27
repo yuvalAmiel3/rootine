@@ -12,17 +12,15 @@ const corners = [
   { bottom: 0, right: 0, borderWidth: `0 ${w} ${w} 0`, borderRadius: `0 0 ${r} 0` },
 ];
 
-// The splash's viewfinder: four corner brackets around `children`, with a scan line moving over
-// them. Styles and keyframes are the .splash-* rules in index.css (the scan line stops under
-// prefers-reduced-motion; the corners stay). Used by the splash and by the Identifying screen,
-// which passes a className that sets the --vf-* variables (size, colors) for a bigger one.
+// A viewfinder: four corner brackets around `children`, with a scan line moving over them. Styles
+// and keyframes are the .splash-* rules in index.css (the scan line stops under
+// prefers-reduced-motion; the corners stay). Used by the Identifying screen, which passes a className
+// that sets the --vf-* variables (size, colors) to make it big.
 export function Viewfinder({
   children,
-  onCycleEnd,
   className,
 }: {
   children?: ReactNode;
-  onCycleEnd?: () => void;
   className?: string;
 }) {
   return (
@@ -31,7 +29,7 @@ export function Viewfinder({
         <div key={i} className="splash-corner" style={style} />
       ))}
       {children}
-      <div className="splash-scan" onAnimationIteration={onCycleEnd} />
+      <div className="splash-scan" />
     </div>
   );
 }
