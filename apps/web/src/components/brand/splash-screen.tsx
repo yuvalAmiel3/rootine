@@ -71,7 +71,7 @@ export function SplashScreen({
       </Viewfinder>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} aria-hidden="true">
         <div className="splash-dot" />
-        <div style={{ fontSize: 21, fontWeight: 500, letterSpacing: '-0.3px', color: 'var(--primary-foreground)' }}>
+        <div style={{ fontFamily: 'var(--font-heading)', fontSize: 21, fontWeight: 600, letterSpacing: '-0.3px', color: 'var(--foreground)' }}>
           Rootine
         </div>
       </div>
