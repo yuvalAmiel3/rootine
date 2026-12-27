@@ -13,9 +13,11 @@ import { TextField } from '@/components/auth/text-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
+import { isUncertainMatch } from '@/lib/confidence';
 import { uploadPhoto } from '@/lib/photos-api';
 import { useCreatePlant } from '@/lib/plants';
 import { IdentifyFromPhoto } from './identify-from-photo';
+import { IdentifyPick } from './identify-pick';
 import { IdentifyResult } from './identify-result';
 import { RoomField } from './room-field';
 import { SavedPhoto } from './saved-photo';
@@ -36,6 +38,8 @@ const addSchema = z.object({
 //  - plain: nickname, species and an optional room (chips, one choice), with "Identify from photo".
 //  - result: after a photo was identified, the result sheet (see IdentifyResult). The best match is
 //    chosen; "Not it?" picks another, or goes back to the plain view to type the species.
+//    When the best match is a weak guess or the top two are close (isUncertainMatch), nothing is
+//    chosen: "Which one is it?" (IdentifyPick) comes first, and the species stays empty until the user picks.
 // A room that does not exist yet can be created right here and is selected as soon as it exists.
 export function AddPlantForm({
   rooms,
@@ -56,11 +60,14 @@ export function AddPlantForm({
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   // "Don't save the photo": the photo stays on screen (it is what was identified) but is not uploaded.
   const [keepPhoto, setKeepPhoto] = useState(true);
-  // The answer of the identification, with the match that is chosen. null: the plain view.
+  // The answer of the identification, with the match that is chosen (null: the user has not picked
+  // yet). identified null: the plain view.
   const [identified, setIdentified] = useState<{
     candidates: IdentificationCandidate[];
     condition: PlantCondition;
-    selected: number;
+    selected: number | null;
+    /** The user chose the match (the picker or "Not it?"), so the sheet says "Your pick". */
+    userPick: boolean;
   } | null>(null);
   // Once the photo picker has been used, it is not opened again by autoStart when the plain view comes back.
   const [usedIdentify, setUsedIdentify] = useState(false);
@@ -87,7 +94,7 @@ export function AddPlantForm({
 
   function chooseMatch(index: number) {
     if (!identified) return;
-    setIdentified({ ...identified, selected: index });
+    setIdentified({ ...identified, selected: index, userPick: true });
     setValue('speciesLabel', identified.candidates[index]!.commonName, { shouldValidate: true });
   }
 
@@ -156,12 +163,23 @@ export function AddPlantForm({
         );
       })}
     >
-      {showResult ? (
+      {showResult && identified.selected === null ? (
+        <IdentifyPick
+          photoUrl={photo.url}
+          candidates={identified.candidates}
+          onContinue={chooseMatch}
+          onTypeIt={() => {
+            setIdentified(null);
+            setValue('speciesLabel', '');
+          }}
+        />
+      ) : showResult && identified.selected !== null ? (
         <IdentifyResult
           photoUrl={photo.url}
           candidates={identified.candidates}
           condition={identified.condition}
           selected={identified.selected}
+          userPick={identified.userPick}
           onSelect={chooseMatch}
           onTypeIt={() => {
             setIdentified(null);
@@ -203,8 +221,13 @@ export function AddPlantForm({
             autoStart={identifyAtStart && !usedIdentify}
             onIdentified={(result) => {
               setUsedIdentify(true);
-              setIdentified({ candidates: result.candidates, condition: result.condition, selected: 0 });
-              setValue('speciesLabel', result.candidates[0]!.commonName, { shouldValidate: true });
+              if (isUncertainMatch(result.candidates)) {
+                setIdentified({ candidates: result.candidates, condition: result.condition, selected: null, userPick: false });
+                setValue('speciesLabel', '');
+              } else {
+                setIdentified({ candidates: result.candidates, condition: result.condition, selected: 0, userPick: false });
+                setValue('speciesLabel', result.candidates[0]!.commonName, { shouldValidate: true });
+              }
             }}
             onPhoto={(blob) => {
               setPhoto({ blob, url: URL.createObjectURL(blob) });

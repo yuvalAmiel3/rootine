@@ -1,6 +1,6 @@
 import type { PlantCondition } from '@rootine/shared';
 import { bySymptomPriority, symptomCauses, symptomLabels } from '@rootine/shared';
-import { Check, Eye } from 'lucide-react';
+import { Check, Eye, EyeOff } from 'lucide-react';
 import { useId } from 'react';
 
 // What the photo shows about the plant's health, on the result sheet.
@@ -8,9 +8,18 @@ import { useId } from 'react';
 //  - symptom: a warm card. The most urgent symptom is the heading and its common causes follow, each a
 //    title and a question the user can check by looking; any other symptoms are listed by name.
 //    The causes are the hand-written ones in @rootine/shared, never text from the model.
-//  - unclear: nothing (the "not sure" states are a separate screen).
+//  - unclear: one quiet line in the muted text color (no green, no warm card): the photo did not show
+//    the leaves well enough. The model's own note is not shown.
 export function IdentifyCondition({ condition }: { condition: PlantCondition }) {
   const headingId = useId();
+  if (condition.status === 'unclear') {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <EyeOff className="size-4 shrink-0" aria-hidden="true" />
+        Couldn't see the leaves clearly. Try again in daylight.
+      </p>
+    );
+  }
   if (condition.status === 'healthy') {
     return (
       <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ok-soft px-3 py-1 text-xs font-semibold text-ok-ink">
