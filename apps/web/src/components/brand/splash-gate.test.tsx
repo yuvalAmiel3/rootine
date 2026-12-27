@@ -1,7 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import splashCss from '@/index.css?raw';
 import { SplashGate } from './splash-gate';
+import splashScreenSource from './splash-screen.tsx?raw';
 
 const SEEN = 'rootine-splash-seen';
 
@@ -13,10 +15,18 @@ function gate(ready: boolean, failed = false): ReactNode {
   );
 }
 
-const scanLine = (container: HTMLElement) => container.querySelector('.splash-scan') as HTMLElement;
-const endCycle = (container: HTMLElement) => fireEvent.animationIteration(scanLine(container));
+const stubReducedMotion = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('SplashGate', () => {
   it('shows the status label while the check runs, and the app only once it is done', () => {
@@ -37,101 +47,123 @@ describe('SplashGate', () => {
     expect(sessionStorage.getItem(SEEN)).toBe('1');
   });
 
+  it('is the wordmark and nothing else: no viewfinder, no scan line, no sprout', () => {
+    sessionStorage.clear();
+    const { container } = render(gate(false));
+
+    const word = screen.getByRole('status').querySelector('.splash-wordmark')!;
+    expect(word).toHaveTextContent('Rootine');
+    expect(word).toHaveAttribute('aria-hidden', 'true'); // the status text says it once
+    expect(container.querySelector('.splash-vf, .splash-scan, svg')).toBeNull();
+  });
+
   describe('on the first load in a session', () => {
-    it('stays for a full cycle even when the check is already done, then sweeps away', async () => {
+    it('rises in, and stays at least 700 ms even when the check is already done, then fades away', () => {
+      vi.useFakeTimers();
       sessionStorage.clear();
-      const { container } = render(gate(true));
+      render(gate(true));
 
-      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
+      expect(screen.getByRole('status')).not.toHaveClass('splash-still');
+      act(() => void vi.advanceTimersByTime(699));
+      expect(screen.getByRole('status')).not.toHaveClass('splash-fading');
 
-      endCycle(container);
-      expect(screen.getByRole('status')).toHaveClass('splash-sweeping');
-      expect(container.querySelector('.splash-sweep-line')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
-        timeout: 2000,
-      });
+      act(() => void vi.advanceTimersByTime(1));
+      expect(screen.getByRole('status')).toHaveClass('splash-fading');
+      fireEvent.animationEnd(screen.getByRole('status'));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
-    it('keeps cycling while the check is not done, and leaves at the first cycle end after it is', () => {
+    it('waits for the check when it takes longer than that, and fades right after', () => {
+      vi.useFakeTimers();
       sessionStorage.clear();
-      const { container, rerender } = render(gate(false));
+      const { rerender } = render(gate(false));
 
-      endCycle(container);
-      endCycle(container);
-      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('status')).not.toHaveClass('splash-fading');
 
       rerender(gate(true));
-      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
-      endCycle(container);
-      expect(screen.getByRole('status')).toHaveClass('splash-sweeping');
+      expect(screen.getByRole('status')).toHaveClass('splash-fading');
     });
 
-    it('does not wait for a cycle when the check failed', () => {
+    it('does not hold back a failed check', () => {
       sessionStorage.clear();
       render(gate(true, true));
 
-      expect(screen.getByRole('status')).toHaveClass('splash-sweeping');
+      expect(screen.getByRole('status')).toHaveClass('splash-fading');
+    });
+
+    it('goes even if the fade animation never reports its end (the backstop)', () => {
+      vi.useFakeTimers();
+      sessionStorage.clear();
+      render(gate(true, true));
+
+      act(() => void vi.advanceTimersByTime(400));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('stops its timers when it goes away', () => {
+      vi.useFakeTimers();
+      sessionStorage.clear();
+      const { unmount } = render(gate(false));
+      expect(vi.getTimerCount()).toBe(1);
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 
   describe('on a later load in the same session', () => {
-    it('shows the still splash (leaf complete, no scan line) while the check runs', () => {
+    it('shows the wordmark at rest, with no rise, while the check runs', () => {
       sessionStorage.setItem(SEEN, '1');
       render(gate(false));
 
       expect(screen.getByRole('status')).toHaveClass('splash-still');
-      expect(screen.getByRole('status')).not.toHaveClass('splash-sweeping');
     });
 
-    it('sweeps away as soon as the check is done, without waiting for a cycle', async () => {
+    it('fades away as soon as the check is done, with no minimum', () => {
       sessionStorage.setItem(SEEN, '1');
       const { rerender } = render(gate(false));
 
       rerender(gate(true));
 
-      expect(screen.getByRole('status')).toHaveClass('splash-sweeping');
-      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
-        timeout: 2000,
-      });
+      expect(screen.getByRole('status')).toHaveClass('splash-fading');
+      fireEvent.animationEnd(screen.getByRole('status'));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
-
-    it('still runs the sweep once when the check was already done', async () => {
-      sessionStorage.setItem(SEEN, '1');
-      render(gate(true));
-
-      expect(screen.getByRole('status')).toHaveClass('splash-still', 'splash-sweeping');
-      expect(screen.getByText('The app')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
-        timeout: 2000,
-      });
-    });
-  });
-
-  it('only the first load of a session animates the sprout', () => {
-    sessionStorage.clear();
-    render(gate(false));
-
-    expect(screen.getByRole('status')).not.toHaveClass('splash-still');
   });
 
   describe('with reduced motion', () => {
-    it('has no minimum and fades out instead of sweeping', async () => {
+    it('has no minimum and no fade: it is gone as soon as the check is done', () => {
       sessionStorage.clear();
-      vi.stubGlobal('matchMedia', (query: string) => ({
-        matches: query.includes('prefers-reduced-motion'),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }));
-      render(gate(true));
+      stubReducedMotion();
+      const { rerender } = render(gate(false));
+      expect(screen.getByRole('status')).toBeInTheDocument();
 
-      const status = screen.getByRole('status');
-      expect(status).toHaveClass('splash-fading');
-      expect(status).not.toHaveClass('splash-sweeping');
-      await act(async () => {});
-      await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), {
-        timeout: 2000,
-      });
+      rerender(gate(true));
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByText('The app')).toBeVisible();
     });
+
+    it('the stylesheet switches the wordmark rise off', () => {
+      expect(splashCss).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.splash-wordmark \{\s*animation: none;/);
+    });
+  });
+});
+
+describe('the splash look', () => {
+  it('uses design tokens only: no hex, rgb or white/black in the component', () => {
+    expect(splashScreenSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(splashScreenSource).not.toMatch(/\b(?:rgb|rgba|hsl|oklch)\(/);
+    expect(splashScreenSource).not.toMatch(/\b(?:bg|text|border)-(?:white|black)\b/);
+  });
+
+  it('rises over 500 ms after 100 ms, with the heading font at 52px, weight 800 and -0.045em spacing', () => {
+    expect(splashCss).toMatch(/\.splash-wordmark \{\s*animation: splash-rise 500ms ease-out 100ms both;/);
+    expect(splashScreenSource).toContain('font-heading');
+    expect(splashScreenSource).toContain('text-[3.25rem]'); // 52px
+    expect(splashScreenSource).toContain('font-extrabold'); // 800
+    expect(splashScreenSource).toContain('tracking-[-0.045em]');
   });
 });
