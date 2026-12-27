@@ -3,6 +3,8 @@ export * from './identify.js';
 export * from './photos.js';
 export * from './plant-name.js';
 export * from './plants.js';
+export * from './symptom-causes.js';
+export * from './symptom-labels.js';
 
 export function ping(): 'pong' {
   return 'pong';

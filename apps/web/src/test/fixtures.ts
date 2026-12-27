@@ -3,6 +3,7 @@ import type { Plant, PlantCondition, Room } from '@rootine/shared'
 // The health read every identification answer carries. Most tests are not about it.
 export const healthyCondition: PlantCondition = { status: 'healthy', symptoms: [], note: null }
 export const unclearCondition: PlantCondition = { status: 'unclear', symptoms: [], note: null }
+export const symptomCondition: PlantCondition = { status: 'symptom', symptoms: ['yellowing_lower_leaves'], note: null }
 
 const at = '2026-01-01T00:00:00.000Z'
 
