@@ -21,6 +21,11 @@ Full plan: docs/plan.md (local only, not in git).
 - Before finishing: run lint, typecheck and tests, and report the results.
 - After finishing: ask me 3 questions about the code you wrote.
 
+## Planning documents
+- `docs/plan.md` (product and architecture decisions) and `docs/schema-draft.prisma` (the data model draft) say where the project is going.
+- Decisions in `docs/plan.md` are the source of truth.
+- If the code and the plan disagree, ask before changing either. Don't edit the planning files unless asked.
+
 ## Verify like CI
 Local checks must match .github/workflows/ci.yml, or CI fails on things they missed.
 - Run the CI steps in CI's order, one at a time, and check each real exit code. Don't judge by piped or grepped output (`| tail`, `| grep` hide failures):
