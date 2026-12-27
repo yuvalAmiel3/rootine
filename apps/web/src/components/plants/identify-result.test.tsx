@@ -46,6 +46,32 @@ describe('IdentifyResult: the match pill', () => {
   );
 });
 
+describe('IdentifyResult: a match the user picked', () => {
+  it('says "Your pick" in the neutral pill, whatever the confidence', () => {
+    render(
+      <MemoryRouter>
+        <IdentifyResult
+          photoUrl="blob:p"
+          candidates={[swiss]}
+          condition={healthyCondition}
+          selected={0}
+          userPick
+          onSelect={vi.fn()}
+          onTypeIt={vi.fn()}
+          photoNote={null}
+          action={null}
+        >
+          <p>fields</p>
+        </IdentifyResult>
+      </MemoryRouter>,
+    );
+    const pill = screen.getByText('Your pick');
+    expect(pill).toHaveClass('bg-accent', 'text-accent-foreground');
+    expect(pill).not.toHaveClass('bg-ok-soft');
+    expect(screen.queryByText(/a match$/)).not.toBeInTheDocument();
+  });
+});
+
 describe('IdentifyResult: the photo', () => {
   it('is clean: no viewfinder corners over it (they belong to the Identifying screen)', () => {
     renderSheet(healthyCondition);
@@ -127,11 +153,20 @@ describe('IdentifyResult: the health read', () => {
     expect(screen.queryByText(/Also spotted/)).not.toBeInTheDocument();
   });
 
-  it('unclear: neither the pill nor the card', () => {
+  it('unclear: one quiet neutral line, with no pill, no card and no green or warm colors', () => {
     renderSheet(unclearCondition);
+    const line = screen.getByText("Couldn't see the leaves clearly. Try again in daylight.");
+    expect(line).toHaveClass('text-muted-foreground');
+    expect(line.className).not.toMatch(/ok|warn|destructive/);
+    expect(line.querySelector('svg')).toBeInTheDocument();
     expect(screen.queryByText('No problems spotted')).not.toBeInTheDocument();
     expect(screen.queryByText('Common causes')).not.toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+
+  it("unclear: the model's note stays hidden", () => {
+    renderSheet({ status: 'unclear', symptoms: [], note: 'Too dark to say.' });
+    expect(screen.queryByText(/Too dark/)).not.toBeInTheDocument();
   });
 
   it("shows the model's note and the sources nowhere", () => {

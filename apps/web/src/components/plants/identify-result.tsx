@@ -19,6 +19,7 @@ export function IdentifyResult({
   candidates,
   condition,
   selected,
+  userPick = false,
   onSelect,
   onTypeIt,
   photoNote,
@@ -29,6 +30,8 @@ export function IdentifyResult({
   candidates: IdentificationCandidate[];
   condition: PlantCondition;
   selected: number;
+  /** The user chose this match (from "Which one is it?" or "Not it?"): the pill says so instead of rating it. */
+  userPick?: boolean;
   onSelect: (index: number) => void;
   /** "None of these": go on to the plain form and type the species. */
   onTypeIt: () => void;
@@ -79,12 +82,13 @@ export function IdentifyResult({
         <p
           className={cn(
             'inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-            // Green only when the model is fairly sure: a green pill on a weak guess would overclaim.
-            best.confidence >= 0.5 ? 'bg-ok-soft text-ok-ink' : 'bg-accent text-accent-foreground',
+            // Green only when the model is fairly sure and the user did not choose: a green pill on a
+            // weak guess would overclaim, and a match the user picked is theirs, not the model's.
+            !userPick && best.confidence >= 0.5 ? 'bg-ok-soft text-ok-ink' : 'bg-accent text-accent-foreground',
           )}
         >
           <Check className="size-3.5" aria-hidden="true" />
-          {matchLabel(best.confidence)}
+          {userPick ? 'Your pick' : matchLabel(best.confidence)}
         </p>
         <div className="grid gap-1">
           <h1 ref={title} className="text-[1.75rem] leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere]">

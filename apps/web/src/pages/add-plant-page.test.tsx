@@ -274,6 +274,7 @@ describe('AddPlantPage: the identify result sheet', () => {
 
     expect(screen.getByAltText('Your photo')).toHaveAttribute('src', 'blob:p');
     expect(screen.getByText('Very likely a match')).toBeVisible();
+    expect(screen.queryByText('Your pick')).not.toBeInTheDocument(); // the model chose, not the user
     expect(screen.getByText('Monstera deliciosa')).toBeVisible();
     expect(screen.getByRole('radiogroup', { name: 'Room' })).toBeVisible();
     expect(screen.getByRole('button', { name: '+ New room' })).toBeVisible();
@@ -335,7 +336,9 @@ describe('AddPlantPage: the identify result sheet', () => {
     await user.click(within(group).getByRole('button', { name: /Golden pothos/ }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Golden pothos' })).toBeVisible();
-    expect(screen.getByText('Likely a match')).toBeVisible();
+    // The user chose it, so the pill does not rate it: "Your pick", neutral.
+    expect(screen.getByText('Your pick')).toHaveClass('bg-accent');
+    expect(screen.queryByText('Likely a match')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Other matches' })).not.toBeInTheDocument(); // closes after a pick
     // The old best match moved into the list.
     await user.click(screen.getByRole('button', { name: 'Not it? See 2 other matches' }));
@@ -642,5 +645,94 @@ describe('AddPlantPage without a nickname', () => {
 
     expect(await screen.findByText('Plant page')).toBeVisible();
     expect(bodies).toEqual([{ nickname: null, speciesLabel: 'Boston fern', roomId: null }]);
+  });
+});
+
+// When the app should not choose: a weak best match, or the top two close together.
+describe('AddPlantPage: "Which one is it?"', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const dragon: Match = { commonName: 'Madagascar dragon tree', scientificName: 'Dracaena marginata', confidence: 0.62 };
+  const corn: Match = { commonName: 'Corn plant', scientificName: 'Dracaena fragrans', confidence: 0.55 };
+  const ti: Match = { commonName: 'Ti plant', scientificName: 'Cordyline fruticosa', confidence: 0.2 };
+
+  async function openPicker(...candidates: Match[]) {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+    answerWith(...candidates);
+    const user = userEvent.setup();
+    renderAdd();
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: 'Which one is it?' });
+    return user;
+  }
+
+  it.each([
+    ['the best match is under 0.5', [{ ...swiss, confidence: 0.4 }, { ...pothos, confidence: 0.1 }]],
+    ['the second is within 0.1 of the first', [dragon, corn, ti]],
+  ])('opens when %s: the candidates, nothing chosen, and the button disabled', async (_why, candidates) => {
+    await openPicker(...candidates);
+
+    const group = screen.getByRole('radiogroup', { name: 'Possible matches' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(candidates.length);
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
+    expect(within(group).getByText(candidates[0]!.commonName)).toBeVisible();
+    expect(within(group).getByText(candidates[0]!.scientificName!)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pick one to continue' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: "None of these, I'll type it" })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add to my plants' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/a match$/)).not.toBeInTheDocument(); // no pill for a match that is not chosen
+  });
+
+  it('does not open when the best match is clear', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+    answerWith(swiss, pothos, fern);
+    const user = userEvent.setup();
+    renderAdd();
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Which one is it?' })).not.toBeInTheDocument();
+  });
+
+  it('picking one enables the button; Continue opens the result sheet with that match, and Add saves it', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await openPicker(dragon, corn, ti);
+
+    await user.click(screen.getByRole('radio', { name: /Corn plant/ }));
+    expect(screen.getByRole('radio', { name: /Corn plant/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Madagascar/ })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Corn plant' })).toBeVisible();
+    // The user chose it: a neutral "Your pick", not the model's green "Likely a match" (0.55 would be green).
+    expect(screen.getByText('Your pick')).toHaveClass('bg-accent', 'text-accent-foreground');
+    expect(screen.getByText('Your pick')).not.toHaveClass('bg-ok-soft');
+    expect(screen.queryByText(/a match$/)).not.toBeInTheDocument();
+    // The other two are still offered, as on any result sheet.
+    await user.click(screen.getByRole('button', { name: 'Not it? See 2 other matches' }));
+    expect(screen.getByRole('group', { name: 'Other matches' })).toHaveTextContent('Madagascar dragon tree');
+
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Corn plant' });
+  });
+
+  it('the species is empty until a pick: "None of these" shows an empty species box that must be filled', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload(); // the photo is kept: it is saved with the plant
+    const user = await openPicker(dragon, corn, ti);
+
+    await user.click(screen.getByRole('button', { name: "None of these, I'll type it" }));
+
+    expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
+    expect(screen.getByLabelText('Species')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    expect(bodies).toHaveLength(0); // no species, no plant
+
+    await user.type(screen.getByLabelText('Species'), 'Dracaena');
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Dracaena' });
   });
 });
