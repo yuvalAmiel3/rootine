@@ -1,6 +1,7 @@
 import { identificationResultSchema, type IdentificationResult, type PlantCondition } from '@rootine/shared';
+import { modelAnswerSchema } from './identification-condition';
 import { LlmOutputError, type LlmProvider } from '../../ai/llm-provider';
-import { applyResultRules, IDENTIFY_PROMPT, PlantIdentificationService } from './plant-identification.service';
+import { applyResultRules, IDENTIFY_PROMPT, IDENTIFY_PROMPT_VERSION, PlantIdentificationService } from './plant-identification.service';
 
 const image = { mimeType: 'image/png', data: Buffer.from('x') };
 const monstera = { commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.9 };
@@ -21,7 +22,7 @@ describe('PlantIdentificationService', () => {
 
     await service.identify(image);
 
-    expect(generateStructured).toHaveBeenCalledWith({ prompt: IDENTIFY_PROMPT, image, schema: identificationResultSchema });
+    expect(generateStructured).toHaveBeenCalledWith({ prompt: IDENTIFY_PROMPT, image, schema: modelAnswerSchema });
   });
 
   it('returns the candidates of a plant, most confident first', async () => {
@@ -35,7 +36,12 @@ describe('PlantIdentificationService', () => {
   it('empties the list when the model says it is not a plant, and keeps the note', async () => {
     const { service } = serviceAnswering({ isPlant: false, candidates: [monstera], note: 'This is a table.', condition: unclear });
 
-    await expect(service.identify(image)).resolves.toEqual({ isPlant: false, candidates: [], note: 'This is a table.', condition: unclear });
+    await expect(service.identify(image)).resolves.toEqual({
+      isPlant: false,
+      candidates: [],
+      note: 'This is a table.',
+      condition: { status: 'unclear', symptoms: [], note: null },
+    });
   });
 
   it('keeps "a plant I could not identify" (isPlant with no candidates) as it is', async () => {
@@ -43,6 +49,22 @@ describe('PlantIdentificationService', () => {
     const { service } = serviceAnswering(answer);
 
     await expect(service.identify(image)).resolves.toEqual(answer);
+  });
+
+  it('repairs a contradictory condition instead of failing, and the result is valid for the shared schema', async () => {
+    const contradictory = { status: 'healthy' as const, symptoms: ['drooping' as const], note: 'Looks fine.' };
+    const { service } = serviceAnswering({ isPlant: true, candidates: [monstera], note: null, condition: contradictory });
+
+    const result = await service.identify(image);
+
+    expect(result.condition).toEqual({ status: 'unclear', symptoms: [], note: null });
+    expect(identificationResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it('keeps a valid condition as the model gave it', async () => {
+    const { service } = serviceAnswering({ isPlant: true, candidates: [monstera], note: null, condition: drying });
+
+    expect((await service.identify(image)).condition).toEqual(drying);
   });
 
   it('lets provider errors through unchanged', async () => {
@@ -55,6 +77,19 @@ describe('PlantIdentificationService', () => {
   it('reports whether the provider is configured', () => {
     expect(serviceAnswering({ isPlant: false, candidates: [], note: null, condition: healthy }, true).service.isAvailable).toBe(true);
     expect(serviceAnswering({ isPlant: false, candidates: [], note: null, condition: healthy }, false).service.isAvailable).toBe(false);
+  });
+});
+
+describe('IDENTIFY_PROMPT', () => {
+  it('names the version', () => {
+    expect(IDENTIFY_PROMPT_VERSION).toBe('identify-v2');
+  });
+
+  it('keeps the two notes apart and states the rules the JSON schema cannot', () => {
+    expect(IDENTIFY_PROMPT).toContain('note is only about identifying the plant');
+    expect(IDENTIFY_PROMPT).toContain('symptoms must be empty unless status is "symptom"');
+    expect(IDENTIFY_PROMPT).toContain('at most 3, each at most once');
+    expect(IDENTIFY_PROMPT).toContain('Never name causes, remedies or care advice');
   });
 });
 
