@@ -1,11 +1,11 @@
 import type { PlantCondition } from '@rootine/shared';
-import { symptomCauses, symptomLabels } from '@rootine/shared';
+import { bySymptomPriority, symptomCauses, symptomLabels } from '@rootine/shared';
 import { Check, Eye } from 'lucide-react';
 import { useId } from 'react';
 
 // What the photo shows about the plant's health, on the result sheet.
 //  - healthy: a green pill.
-//  - symptom: a warm card. The first symptom is the heading and its common causes follow, each a
+//  - symptom: a warm card. The most urgent symptom is the heading and its common causes follow, each a
 //    title and a question the user can check by looking; any other symptoms are listed by name.
 //    The causes are the hand-written ones in @rootine/shared, never text from the model.
 //  - unclear: nothing (the "not sure" states are a separate screen).
@@ -19,7 +19,8 @@ export function IdentifyCondition({ condition }: { condition: PlantCondition }) 
       </p>
     );
   }
-  const [first, ...others] = condition.symptoms;
+  // The most urgent symptom leads, whatever order the model listed them in (fixed, in @rootine/shared).
+  const [first, ...others] = bySymptomPriority(condition.symptoms);
   if (condition.status !== 'symptom' || first === undefined) return null;
 
   return (

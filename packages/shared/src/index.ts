@@ -5,6 +5,7 @@ export * from './plant-name.js';
 export * from './plants.js';
 export * from './symptom-causes.js';
 export * from './symptom-labels.js';
+export * from './symptom-priority.js';
 
 export function ping(): 'pong' {
   return 'pong';

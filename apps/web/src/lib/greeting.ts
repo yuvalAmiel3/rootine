@@ -10,10 +10,3 @@ export function greeting(
   const firstName = displayName?.trim().split(/\s+/)[0];
   return { salutation: `Good ${part}`, name: firstName || null };
 }
-
-// "Monday, Dec 21"
-export function dateLabel(now: Date): string {
-  return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).format(
-    now,
-  );
-}
