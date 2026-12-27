@@ -133,3 +133,27 @@ describe('request with FormData', () => {
     expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
   })
 })
+
+describe('ApiError.retryAfter', () => {
+  const fail = (headers: Record<string, string>) =>
+    server.use(http.get('/api/x', () => HttpResponse.json({ message: 'Slow down' }, { status: 429, headers })))
+
+  it.each([
+    ['whole seconds', '45', 45],
+    ['seconds with spaces', ' 90 ', 90],
+    ['an HTTP date (not used)', 'Wed, 21 Oct 2026 07:28:00 GMT', undefined],
+    ['a fraction', '1.5', undefined],
+    ['a negative number', '-5', undefined],
+    ['empty', '', undefined],
+  ])('reads Retry-After as %s', async (_name, header, expected) => {
+    fail({ 'Retry-After': header })
+    await expect(request('/api/x')).rejects.toMatchObject({ status: 429, retryAfter: expected })
+  })
+
+  it('is undefined when there is no Retry-After header', async () => {
+    fail({})
+    const error = await request('/api/x').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).retryAfter).toBeUndefined()
+  })
+})

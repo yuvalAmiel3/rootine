@@ -238,13 +238,6 @@ describe('IdentifyFromPhoto', () => {
     expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
   });
 
-  it('shows the thumbnail with a "not a plant" answer too', async () => {
-    answer({ isPlant: false, candidates: [], note: 'A table.', condition: unclearCondition });
-    await choosePhoto();
-    await screen.findByText(/does not look like a plant/);
-    expect(screen.getByAltText('Your photo')).toBeInTheDocument();
-  });
-
   it('with autoStart it tries to open the photo picker and focuses the button as a fallback', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
     render(<IdentifyFromPhoto onIdentified={vi.fn()} autoStart />);
@@ -273,37 +266,6 @@ describe('IdentifyFromPhoto', () => {
     click.mockRestore();
   });
 
-  it('does not hand over an answer without candidates, and says so itself', async () => {
-    answer({ isPlant: false, candidates: [], note: 'A table.', condition: unclearCondition });
-    const { onIdentified } = await choosePhoto();
-
-    await screen.findByText(/does not look like a plant/);
-    expect(onIdentified).not.toHaveBeenCalled();
-  });
-
-  it('says so when the photo is not a plant', async () => {
-    answer({ isPlant: false, candidates: [], note: 'It is a table.', condition: unclearCondition });
-    await choosePhoto();
-    expect(await screen.findByText(/does not look like a plant/)).toHaveTextContent('It is a table. Try another photo.');
-  });
-
-  it('says so when it is a plant it could not identify, and points to the Species field', async () => {
-    answer({ isPlant: true, candidates: [], note: 'Too blurry.', condition: unclearCondition });
-    await choosePhoto();
-    expect(await screen.findByText(/could not tell which/)).toHaveTextContent('Too blurry. Type the species below.');
-  });
-
-  it.each([
-    [429, { message: 'You are identifying plants too fast. Try again in a minute.' }, /too fast/],
-    [503, { message: 'Plant identification is not available right now. Try again later, or type the species yourself.' }, /not available right now/],
-    [504, { message: 'Identification took too long. Try again.' }, /type the species yourself/],
-    [502, { message: 'Could not read the identification result.' }, /type the species yourself/],
-  ])('shows a plain message for a %s answer', async (status, body, expected) => {
-    answer(body, status);
-    await choosePhoto();
-    expect(await screen.findByRole('alert')).toHaveTextContent(expected);
-  });
-
   it('hands the shrunk photo to the form once it has been identified, so the form can save it', async () => {
     const shrunk = new Blob(['shrunk'], { type: 'image/jpeg' });
     resize.mockResolvedValue(shrunk);
@@ -315,29 +277,181 @@ describe('IdentifyFromPhoto', () => {
     await waitFor(() => expect(onIdentified).toHaveBeenCalled());
     expect(onPhoto).toHaveBeenCalledExactlyOnceWith(shrunk);
   });
+});
 
-  it('does not hand over a photo that could not be identified', async () => {
-    answer({ message: 'Too many' }, 429);
-    const onPhoto = vi.fn();
+describe('IdentifyFromPhoto: the problem views', () => {
+  const noPlant = { isPlant: false, candidates: [], note: 'A table.', condition: unclearCondition };
+  const plantNoName = { isPlant: true, candidates: [], note: 'Too blurry.', condition: unclearCondition };
+  const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
 
-    await choosePhoto(vi.fn(), onPhoto);
+  it('"not a plant": the grayed photo, the heading, the hint and both photo buttons; nothing is handed over but the photo', async () => {
+    answer(noPlant);
+    const { onIdentified, onPhoto } = await choosePhoto();
 
-    await screen.findByRole('alert');
-    expect(onPhoto).not.toHaveBeenCalled();
+    const view = await dialog("We couldn't find a plant here");
+    expect(within(view).getByAltText('Your photo')).toHaveClass('grayscale');
+    expect(view).toHaveTextContent('Try again with the whole plant in the frame and some daylight. Close-ups of one leaf work too.');
+    expect(within(view).getByRole('button', { name: 'Take another photo' })).toBeVisible();
+    expect(within(view).getByRole('button', { name: 'Choose from your photos' })).toBeVisible();
+    expect(onIdentified).not.toHaveBeenCalled();
+    expect(onPhoto).toHaveBeenCalledTimes(1); // the form may still save it with a typed plant
   });
 
-  it('shows a plain message when the network is down', async () => {
+  it('a plant it could not name: the same layout with other words and a closer-photo hint', async () => {
+    answer(plantNoName);
+    await choosePhoto();
+
+    const view = await dialog('We can see a plant, but not which one');
+    expect(view).toHaveTextContent('Try a closer photo of one leaf, in daylight.');
+    expect(within(view).getByRole('button', { name: 'Take another photo' })).toBeVisible();
+    expect(within(view).getByAltText('Your photo')).toBeInTheDocument();
+  });
+
+  it('the model\'s note is not shown on these views', async () => {
+    answer(noPlant);
+    await choosePhoto();
+    const view = await dialog("We couldn't find a plant here");
+    expect(view).not.toHaveTextContent('A table.');
+  });
+
+  it('"Take another photo" opens the camera input (capture), "Choose from your photos" the normal one; the first has capture, the second does not', async () => {
+    answer(noPlant);
+    const { user } = await choosePhoto();
+    await dialog("We couldn't find a plant here");
+    const camera = document.querySelector('input[aria-label="Take a photo"]') as HTMLInputElement;
+    const gallery = document.querySelector('input[aria-label="Photo to identify"]') as HTMLInputElement;
+    expect(camera).toHaveAttribute('capture', 'environment');
+    expect(gallery).not.toHaveAttribute('capture');
+    const cameraClick = vi.spyOn(camera, 'click');
+    const galleryClick = vi.spyOn(gallery, 'click');
+
+    await user.click(screen.getByRole('button', { name: 'Take another photo' }));
+    expect(cameraClick).toHaveBeenCalledTimes(1);
+    expect(galleryClick).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Choose from your photos' }));
+    expect(galleryClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('a photo taken with the camera input is identified like any other', async () => {
+    answer(noPlant);
+    const { onIdentified } = await choosePhoto();
+    await dialog("We couldn't find a plant here");
+    // The file picker is the browser's, not a pointer event: the modal's pointer-events guard does not apply.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    answer({ isPlant: true, candidates: [monstera], note: null, condition: healthyCondition });
+
+    await user.upload(document.querySelector('input[aria-label="Take a photo"]') as HTMLInputElement, new File(['x'], 'cam.jpg', { type: 'image/jpeg' }));
+
+    await waitFor(() => expect(onIdentified).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('"Type the species instead" and Escape both close the view and leave the form', async () => {
+    answer(noPlant);
+    const { user } = await choosePhoto();
+    await dialog("We couldn't find a plant here");
+    await user.click(screen.getByRole('button', { name: 'Type the species instead' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('Photo to identify'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+    await dialog("We couldn't find a plant here");
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  const busy = 'Our AI is taking a short break';
+  const moment = 'Just a moment';
+  const wrong = 'Something went wrong';
+  const withWait = (message: string, seconds: number | null) => ({ message, wait: seconds });
+  it.each([
+    ['429 with a short wait', 429, withWait('You are identifying plants too fast. Try again in a minute.', 60), moment, 'Try again', /Your photo is kept/],
+    ['429 with exactly 2 minutes', 429, withWait('You are identifying plants too fast. Try again in a minute.', 120), moment, 'Try again', /Your photo is kept/],
+    ['429 with more than 2 minutes', 429, withWait("You've reached today's limit.", 121), busy, 'Type the species', /today's limit/],
+    ['429 with no wait given', 429, withWait("You've reached today's limit.", null), busy, 'Type the species', /today's limit/],
+    ['503 (the AI is off)', 503, withWait('Plant identification is not available right now. Try again later, or type the species yourself.', null), busy, 'Type the species', /not available right now/],
+  ])('%s: "%s" and the main button is "%s"', async (_name, status, { message, wait }, heading, button, text) => {
+    server.use(
+      http.post('/api/plants/identify', () =>
+        HttpResponse.json({ message }, { status, headers: wait === null ? {} : { 'Retry-After': String(wait) } }),
+      ),
+    );
+    await choosePhoto();
+
+    const view = await dialog(heading);
+    expect(view).toHaveTextContent(text);
+    expect(within(view).getAllByRole('button')[0]).toHaveAccessibleName(button);
+    expect(within(view).queryByRole('button', { name: 'Try again' }) !== null).toBe(button === 'Try again');
+    expect(within(view).queryByAltText('Your photo')).not.toBeInTheDocument(); // the problem is not about the photo
+  });
+
+  it.each([
+    [504, 'took too long'],
+    [502, "couldn't read the answer"],
+    [500, "couldn't identify the photo"],
+  ])('a %s answer says "Something went wrong", not that the AI is on a break, and offers Try again', async (status, text) => {
+    answer({ message: 'x' }, status);
+    await choosePhoto();
+
+    const view = await dialog(wrong);
+    expect(view).toHaveTextContent(text);
+    expect(view).not.toHaveTextContent(/break/i);
+    expect(within(view).getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(within(view).getByRole('button', { name: 'Type the species' })).toBeVisible();
+  });
+
+  it('a network error says "Something went wrong" with a connection hint', async () => {
     server.use(http.post('/api/plants/identify', () => HttpResponse.error()));
     await choosePhoto();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/type the species yourself/);
+    const view = await dialog(wrong);
+    expect(view).toHaveTextContent('Check your connection');
   });
 
-  it('asks for another file when the browser cannot read the photo, without calling the API', async () => {
+  it('"Try again" sends the same photo again, without shrinking it again, and moves on when it works', async () => {
+    let calls = 0;
+    server.use(
+      http.post('/api/plants/identify', () =>
+        ++calls === 1
+          ? HttpResponse.json({ message: 'slow' }, { status: 504 })
+          : HttpResponse.json({ isPlant: true, candidates: [monstera], note: null, condition: healthyCondition }),
+      ),
+    );
+    const { user, onIdentified, onPhoto } = await choosePhoto();
+    await dialog(wrong);
+    expect(onPhoto).not.toHaveBeenCalled(); // a photo that could not be identified is not handed over
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(onIdentified).toHaveBeenCalledTimes(1));
+    expect(calls).toBe(2);
+    expect(resize).toHaveBeenCalledTimes(1);
+    expect(onPhoto).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('"Type the species" leaves the view; the form stays usable and the photo button is back', async () => {
+    answer({ message: 'x' }, 500);
+    const { user } = await choosePhoto();
+    await dialog(wrong);
+
+    await user.click(screen.getByRole('button', { name: 'Type the species' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Identify from photo' })).toBeEnabled();
+  });
+
+  it('a photo the browser cannot read: no API call, and the main button chooses another photo', async () => {
     resize.mockRejectedValue(new UnreadableImageError());
     const called = vi.fn();
     server.use(http.post('/api/plants/identify', () => (called(), HttpResponse.json({}))));
-    await choosePhoto();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/JPEG, PNG or WebP/);
+    const { user } = await choosePhoto();
+
+    const view = await dialog("We couldn't read that photo");
+    expect(view).toHaveTextContent('JPEG, PNG or WebP');
     expect(called).not.toHaveBeenCalled();
+    expect(within(view).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    const gallery = document.querySelector('input[aria-label="Photo to identify"]') as HTMLInputElement;
+    const click = vi.spyOn(gallery, 'click');
+    await user.click(within(view).getByRole('button', { name: 'Choose another photo' }));
+    expect(click).toHaveBeenCalledTimes(1);
   });
 });

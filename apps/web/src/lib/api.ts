@@ -1,13 +1,16 @@
 import { userSchema, type LoginInput, type RegisterInput, type User } from '@rootine/shared'
 
 // A non-2xx answer from the API. status 0 means the request never got an answer (network down).
+// retryAfter is the Retry-After header in seconds, when the API sent one (rate limits).
 export class ApiError extends Error {
   status: number
+  retryAfter?: number
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, retryAfter?: number) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.retryAfter = retryAfter
   }
 }
 
@@ -28,8 +31,15 @@ export async function request(path: string, init: RequestInit = {}): Promise<Res
     throw new ApiError(0, 'Network error')
   }
 
-  if (!res.ok) throw new ApiError(res.status, await readMessage(res))
+  if (!res.ok) throw new ApiError(res.status, await readMessage(res), readRetryAfter(res))
   return res
+}
+
+// Retry-After as whole seconds (the API sends seconds, not a date); anything else is ignored.
+function readRetryAfter(res: Response): number | undefined {
+  const value = res.headers.get('Retry-After')
+  if (value === null || !/^\d+$/.test(value.trim())) return undefined
+  return Number(value)
 }
 
 async function readMessage(res: Response): Promise<string> {
