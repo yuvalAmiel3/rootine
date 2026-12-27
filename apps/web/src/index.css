@@ -289,3 +289,60 @@
     animation: none;
   }
 }
+
+/* The Welcome screen's timed sequence (components/welcome/). Every element's normal style is its
+   final state; each animation only runs from hidden to there, after a delay, so with
+   prefers-reduced-motion (animations off) the finished screen shows at once. Nothing is driven by
+   timers in JS, so leaving the screen mid-way leaves nothing to clean up.
+   0 ms the first card rises; 400 the heading; 500 the green band scans the first card once (1.6 s);
+   2100 "Yellow leaves" pops in; 2900 the second card rises; 3500 "Recovered" pops in. */
+.welcome-rise {
+  animation: welcome-rise 600ms ease-out var(--welcome-delay, 0ms) both;
+}
+.welcome-pop {
+  animation: welcome-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) var(--welcome-delay, 0ms) both;
+}
+@keyframes welcome-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes welcome-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+/* The band is the Identifying screen's (.vf-band), but it passes once instead of cycling, and it
+   spans the whole card (the viewfinder is inset 14px). */
+.welcome-vf .splash-scan {
+  left: -14px;
+  right: -14px;
+  animation: welcome-scan 1.6s ease-in-out 500ms 1 both;
+}
+@keyframes welcome-scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% + 14px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-rise,
+  .welcome-pop {
+    animation: none;
+  }
+  /* The scan rule above is more specific than the shared one that stops the scan line. */
+  .welcome-vf .splash-scan {
+    animation: none;
+    opacity: 0;
+  }
+}

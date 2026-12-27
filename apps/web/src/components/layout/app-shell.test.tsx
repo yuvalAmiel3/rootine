@@ -148,10 +148,10 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
   });
 
-  it('still asks signed-out visitors to sign in, whatever address they open', async () => {
+  it('sends signed-out visitors to the welcome screen, whatever address they open', async () => {
     renderWithClient(<App />, { route: '/profile' });
 
-    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants, remembered.' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
   });
   it('resets the search and room filters when the Home tab is tapped', async () => {
