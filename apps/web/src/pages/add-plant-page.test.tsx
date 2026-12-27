@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroom, makePlant, makeRoom, sampleRooms } from '@/test/fixtures';
+import { bedroom, healthyCondition, makePlant, makeRoom, sampleRooms } from '@/test/fixtures';
 import { renderWithClient } from '@/test/render';
 import { server } from '@/test/server';
 import { AddPlantPage } from './add-plant-page';
@@ -211,7 +211,7 @@ function fakePhotoUpload({ refuse = false } = {}) {
 const identifiedAs = (name: string) =>
   server.use(
     http.post('/api/plants/identify', () =>
-      HttpResponse.json({ isPlant: true, candidates: [{ commonName: name, scientificName: null, confidence: 0.9 }], note: null }),
+      HttpResponse.json({ isPlant: true, candidates: [{ commonName: name, scientificName: null, confidence: 0.9 }], note: null, condition: healthyCondition }),
     ),
   );
 
@@ -250,7 +250,7 @@ describe('AddPlantPage: identify from photo', () => {
 type Match = { commonName: string; scientificName: string | null; confidence: number };
 const photoFile = () => new File(['x'], 'p.jpg', { type: 'image/jpeg' });
 const answerWith = (...candidates: Match[]) =>
-  server.use(http.post('/api/plants/identify', () => HttpResponse.json({ isPlant: true, candidates, note: null })));
+  server.use(http.post('/api/plants/identify', () => HttpResponse.json({ isPlant: true, candidates, note: null, condition: healthyCondition })));
 const swiss: Match = { commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.92 };
 const pothos: Match = { commonName: 'Golden pothos', scientificName: 'Epipremnum aureum', confidence: 0.55 };
 const fern: Match = { commonName: 'Boston fern', scientificName: null, confidence: 0.3 };

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { healthyCondition, unclearCondition } from '@/test/fixtures';
 import { server } from '@/test/server';
 import { UnreadableImageError } from '@/lib/resize-image';
 import { IdentifyFromPhoto } from './identify-from-photo';
@@ -134,7 +135,7 @@ describe('IdentifyFromPhoto', () => {
   });
 
   it('hands the answer to the form when there are candidates, closes the screen, and shows nothing of its own', async () => {
-    const result = { isPlant: true, candidates: [monstera, pothos, fern], note: null };
+    const result = { isPlant: true, candidates: [monstera, pothos, fern], note: null, condition: healthyCondition };
     answer(result);
     const { onIdentified } = await choosePhoto();
 
@@ -147,7 +148,7 @@ describe('IdentifyFromPhoto', () => {
   });
 
   it('shows the thumbnail with a "not a plant" answer too', async () => {
-    answer({ isPlant: false, candidates: [], note: 'A table.' });
+    answer({ isPlant: false, candidates: [], note: 'A table.', condition: unclearCondition });
     await choosePhoto();
     await screen.findByText(/does not look like a plant/);
     expect(screen.getByAltText('Your photo')).toBeInTheDocument();
@@ -182,7 +183,7 @@ describe('IdentifyFromPhoto', () => {
   });
 
   it('does not hand over an answer without candidates, and says so itself', async () => {
-    answer({ isPlant: false, candidates: [], note: 'A table.' });
+    answer({ isPlant: false, candidates: [], note: 'A table.', condition: unclearCondition });
     const { onIdentified } = await choosePhoto();
 
     await screen.findByText(/does not look like a plant/);
@@ -190,13 +191,13 @@ describe('IdentifyFromPhoto', () => {
   });
 
   it('says so when the photo is not a plant', async () => {
-    answer({ isPlant: false, candidates: [], note: 'It is a table.' });
+    answer({ isPlant: false, candidates: [], note: 'It is a table.', condition: unclearCondition });
     await choosePhoto();
     expect(await screen.findByText(/does not look like a plant/)).toHaveTextContent('It is a table. Try another photo.');
   });
 
   it('says so when it is a plant it could not identify, and points to the Species field', async () => {
-    answer({ isPlant: true, candidates: [], note: 'Too blurry.' });
+    answer({ isPlant: true, candidates: [], note: 'Too blurry.', condition: unclearCondition });
     await choosePhoto();
     expect(await screen.findByText(/could not tell which/)).toHaveTextContent('Too blurry. Type the species below.');
   });
@@ -215,7 +216,7 @@ describe('IdentifyFromPhoto', () => {
   it('hands the shrunk photo to the form once it has been identified, so the form can save it', async () => {
     const shrunk = new Blob(['shrunk'], { type: 'image/jpeg' });
     resize.mockResolvedValue(shrunk);
-    answer({ isPlant: true, candidates: [monstera], note: null });
+    answer({ isPlant: true, candidates: [monstera], note: null, condition: healthyCondition });
     const onPhoto = vi.fn();
 
     const { onIdentified } = await choosePhoto(vi.fn(), onPhoto);
