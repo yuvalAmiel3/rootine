@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import css from '../index.css?raw'
+import html from '../../index.html?raw'
+import manifest from '../../public/manifest.webmanifest?raw'
 
 // The colors of the app live in :root of index.css. This reads them and checks the contrast of the
 // pairs that are used together, so a change of a color cannot quietly make text hard to read.
@@ -22,7 +24,7 @@ function contrast(a: string, b: string): number {
 
 describe('design tokens', () => {
   it('reads the colors it checks', () => {
-    for (const name of ['background', 'foreground', 'card', 'primary', 'muted-foreground', 'accent', 'input', 'night']) {
+    for (const name of ['background', 'foreground', 'card', 'primary', 'muted-foreground', 'accent', 'input', 'night', 'ok', 'ok-ink', 'ok-soft', 'warn', 'warn-ink', 'warn-soft']) {
       expect(tokens.has(name), name).toBe(true)
     }
   })
@@ -44,6 +46,14 @@ describe('design tokens', () => {
     ['primary', 'accent'], // its leaf (needs only 3:1, but it passes the stricter bar)
     ['secondary-foreground', 'secondary'],
     ['night-foreground', 'night'], // the identifying screen
+    ['foreground', 'secondary'],
+    // Plant health: words use the -ink shades. The plain ok and warn colors are not text colors.
+    ['ok-ink', 'ok-soft'],
+    ['ok-ink', 'background'],
+    ['ok-ink', 'card'],
+    ['warn-ink', 'warn-soft'],
+    ['warn-ink', 'background'],
+    ['warn-ink', 'card'],
   ])('text %s on %s has at least 4.5:1', (text, background) => {
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
   })
@@ -55,7 +65,22 @@ describe('design tokens', () => {
     ['ring', 'background'], // the focus ring
     ['ring', 'card'],
     ['scan', 'night'], // the scan line
+    ['ok', 'ok-soft'], // a health dot or icon on its tint
+    ['warn', 'warn-soft'],
   ])('%s against %s has at least 3:1', (edge, neighbour) => {
     expect(contrast(edge, neighbour)).toBeGreaterThanOrEqual(3)
+  })
+
+  // The first paint, the browser bar and the phone's launch screen must be the colour of the loading
+  // screen (--background). HTML and the manifest cannot read CSS variables, so they repeat it.
+  describe('the colour written out in index.html and the manifest', () => {
+    const background = tokens.get('background')!
+
+    it('is the page background in the loader, the theme colour and the launch screen', () => {
+      expect(/<meta name="theme-color" content="(#[0-9a-f]{6})"/i.exec(html)?.[1]).toBe(background)
+      expect(/id="root"><div style="[^"]*background: (#[0-9a-f]{6})/i.exec(html)?.[1]).toBe(background)
+      const { background_color, theme_color } = JSON.parse(manifest) as { background_color: string; theme_color: string }
+      expect([background_color, theme_color]).toEqual([background, background])
+    })
   })
 })
