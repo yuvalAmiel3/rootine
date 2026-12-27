@@ -128,11 +128,94 @@ describe('WelcomeScreen: the timed sequence', () => {
 });
 
 describe('WelcomeScreen: small screens and the look', () => {
-  it('lets the page scroll when the content does not fit, and scales the cards with the screen height', () => {
-    const { container } = renderWelcome();
+  // jsdom has no layout, so these check the classes that make it fit; the real sizes were measured in a browser.
+  describe('fitting the visible height', () => {
+    it('is exactly the visible height (100dvh, which leaves out a browser\'s bars), not at least that tall', () => {
+      const { container } = renderWelcome();
+      const main = container.querySelector('main')!;
 
-    expect(container.querySelector('main')).toHaveClass('min-h-dvh', 'flex-col'); // grows instead of cutting off
-    expect(cardsSource).toContain('h-[clamp(16.25rem,45dvh,23.75rem)]'); // 260px up to 380px, 45% of the screen between
+      expect(main).toHaveClass('h-dvh', 'flex-col', 'overflow-y-auto'); // scrolls only as a last resort
+      expect(main).not.toHaveClass('min-h-dvh');
+      expect(main.className).not.toMatch(/\bmin-h-(?:screen|dvh|svh)\b/);
+    });
+
+    it('gives the photo area the height that is left, between 152 and 380 px, and keeps the text and buttons their size', () => {
+      const { container } = renderWelcome();
+      const area = container.querySelector('.welcome-rise')!.parentElement!;
+      const heading = screen.getByRole('heading', { level: 1 }).parentElement!;
+      const buttons = screen.getByRole('button', { name: 'Try it with a demo garden' }).parentElement!;
+
+      expect(area).toHaveClass('flex-1', 'min-h-[9.5rem]', 'max-h-[23.75rem]', '[container-type:size]');
+      expect(area).not.toHaveClass('shrink-0'); // it is the part that gives way
+      expect(area.className).not.toMatch(/(?<![-\w])h-\[/); // no fixed height of its own
+      expect(heading).toHaveClass('shrink-0');
+      expect(buttons).toHaveClass('shrink-0');
+    });
+
+    it('sizes the cards from the area (container units), so they shrink with it and keep their shape', () => {
+      const { container } = renderWelcome();
+      const [first, second] = container.querySelectorAll('.welcome-rise');
+
+      expect(first).toHaveClass('left-0', 'h-[78.95cqh]', 'w-[62cqw]');
+      expect(second).toHaveClass('right-0', 'top-[18.42cqh]', 'h-[78.95cqh]', 'w-[56cqw]');
+      expect(cardsSource).not.toMatch(/dvh/); // not tied to the window: to the space that is left
+      expect(cardsSource).not.toMatch(/h-\[\d+(?:\.\d+)?%\]/); // no percent heights of a box that has none of its own
+    });
+
+    it('keeps the bottom safe area, and the top one, on every size', () => {
+      const { container } = renderWelcome();
+      const classes = container.querySelector('main')!.className;
+
+      expect(classes).toContain('pb-[calc(env(safe-area-inset-bottom)+1rem)]');
+      expect(classes).toContain('[@media(min-height:760px)]:pb-[max(env(safe-area-inset-bottom),2.125rem)]');
+      expect(classes).toContain('pt-[calc(env(safe-area-inset-top)+1rem)]');
+    });
+
+    it('has a short gap between the cards and the heading, and a bigger one only on tall screens', () => {
+      renderWelcome();
+      const heading = screen.getByRole('heading', { level: 1 }).parentElement!;
+
+      expect(heading).toHaveClass('mt-2', '[@media(min-height:760px)]:mt-5');
+    });
+  });
+
+  describe('the cards overlap at every size', () => {
+    it('are fixed shares of the area width, one at each side, that add up to more than all of it', () => {
+      const { container } = renderWelcome();
+      const [first, second] = container.querySelectorAll('.welcome-rise');
+      const share = (el: Element) => Number(/(?:^|\s)w-\[(\d+(?:\.\d+)?)cqw\]/.exec(el.className)?.[1]);
+
+      // Widths come from the area's width alone, never from its height (no min(), no cqh in a width):
+      // a short area changes their height, not how much they overlap.
+      expect(first.className).not.toMatch(/(?:^|\s)w-\[[^\]]*cqh/);
+      expect(second.className).not.toMatch(/(?:^|\s)w-\[[^\]]*cqh/);
+      expect(first).toHaveClass('left-0');
+      expect(second).toHaveClass('right-0');
+      expect(share(first) + share(second)).toBeGreaterThan(100); // so they overlap, by this much:
+      expect(share(first) + share(second) - 100).toBeCloseTo(18);
+    });
+
+    it('crop the photos instead of shrinking them to keep their shape (object-cover), and neither card is hidden', () => {
+      const { container } = renderWelcome();
+      container.querySelectorAll('img').forEach((photo) => expect(photo).toHaveClass('object-cover', 'size-full'));
+    });
+  });
+
+  describe('the pills sit the same distance from the bottom of their card, at any card size', () => {
+    it('"Yellow leaves" is placed inside the first card, from its bottom, like "Recovered" in the second', () => {
+      const { container } = renderWelcome();
+      const [first, second] = container.querySelectorAll('.welcome-rise');
+      const yellow = screen.getByText('Yellow leaves').closest('.welcome-pop')!;
+      const recovered = screen.getByText('Recovered').closest('.welcome-pop')!;
+
+      expect(first).toContainElement(yellow as HTMLElement); // moves and shrinks with its card
+      expect(second).toContainElement(recovered as HTMLElement);
+      expect(yellow).toHaveClass('bottom-[1.125rem]', 'left-3.5');
+      expect(recovered).toHaveClass('bottom-[1.125rem]', 'right-3.5');
+      // Nothing is placed from a percentage of the area any more.
+      expect(yellow.className).not.toMatch(/%/);
+      expect(recovered.className).not.toMatch(/%/);
+    });
   });
 
   it('uses design tokens only: no hex, rgb or white/black in the components or the welcome CSS', () => {
