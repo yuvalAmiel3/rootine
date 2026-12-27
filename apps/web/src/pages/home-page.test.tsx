@@ -27,7 +27,7 @@ describe('HomePage', () => {
     expect(within(zed).getByText('Bedroom')).toBeVisible();
   });
 
-  it('greets the signed-in user by first name, with the date and the profile avatar', async () => {
+  it('greets the signed-in user by first name, with the profile avatar and no date', async () => {
     server.use(
       http.get('/api/auth/me', () =>
         HttpResponse.json({ user: { ...testUser, displayName: 'Ada Lovelace' } }),
@@ -42,7 +42,9 @@ describe('HomePage', () => {
     expect(within(hello).getByText('Ada').tagName).toBe('BDI');
     // One line: it truncates instead of wrapping.
     expect(hello).toHaveClass('truncate');
-    expect(screen.getByText(/^\w+day, \w{3} \d{1,2}$/)).toBeVisible();
+    // No date above the greeting (the app speaks in relative times, not calendar dates).
+    expect(screen.queryByText(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\s+\d{1,2}\b/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', '/profile');
   });
 

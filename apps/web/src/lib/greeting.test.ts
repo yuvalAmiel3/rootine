@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateLabel, greeting } from './greeting';
+import { greeting } from './greeting';
 
 const at = (hour: number) => new Date(2026, 11, 21, hour, 30);
 
@@ -25,11 +25,5 @@ describe('greeting', () => {
     expect(greeting(at(9), null)).toEqual({ salutation: 'Good morning', name: null });
     expect(greeting(at(9), undefined).name).toBeNull();
     expect(greeting(at(9), '   ').name).toBeNull();
-  });
-});
-
-describe('dateLabel', () => {
-  it('reads like "Monday, Dec 21"', () => {
-    expect(dateLabel(at(9))).toBe('Monday, Dec 21');
   });
 });

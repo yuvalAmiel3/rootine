@@ -83,22 +83,43 @@ describe('IdentifyResult: the health read', () => {
     expect(screen.queryByText('No problems spotted')).not.toBeInTheDocument();
   });
 
-  it('several symptoms: the first one gives the heading and causes, the others are listed by name, closing line last', () => {
+  it('several symptoms: the most urgent one gives the heading and causes, the others are listed by name in priority order, closing line last', () => {
+    // The model's order is brown_tips, pests_visible, drooping; the fixed priority is pests, drooping, tips.
     renderSheet({
       status: 'symptom',
       symptoms: ['brown_tips', 'pests_visible', 'drooping'],
       note: null,
     });
-    const card = screen.getByRole('region', { name: symptomLabels.brown_tips.heading });
+    const card = screen.getByRole('region', { name: symptomLabels.pests_visible.heading });
 
     expect(
       within(card)
         .getAllByRole('listitem')
         .map((li) => li.querySelector('strong')!.textContent),
-    ).toEqual(symptomCauses.brown_tips.map((cause) => `${cause.title}:`));
-    expect(within(card).getByText('Also spotted: Pests visible, Drooping.')).toBeInTheDocument();
-    expect(card).not.toHaveTextContent(symptomCauses.pests_visible[0]!.title); // their causes are not shown
+    ).toEqual(symptomCauses.pests_visible.map((cause) => `${cause.title}:`));
+    expect(within(card).getByText('Also spotted: Drooping, Brown leaf tips.')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(symptomCauses.brown_tips[0]!.title); // their causes are not shown
     expect(card.lastElementChild).toHaveTextContent('Check again in about a week.');
+  });
+
+  it('the heading does not depend on the order the model listed the symptoms in', () => {
+    const { unmount } = renderSheet({
+      status: 'symptom',
+      symptoms: ['yellowing_lower_leaves', 'brown_spots'],
+      note: null,
+    });
+    expect(
+      screen.getByRole('region', { name: symptomLabels.brown_spots.heading }),
+    ).toBeInTheDocument();
+    unmount();
+    renderSheet({
+      status: 'symptom',
+      symptoms: ['brown_spots', 'yellowing_lower_leaves'],
+      note: null,
+    });
+    expect(
+      screen.getByRole('region', { name: symptomLabels.brown_spots.heading }),
+    ).toBeInTheDocument();
   });
 
   it('a single symptom has no "Also spotted" line', () => {
