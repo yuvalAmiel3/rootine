@@ -45,7 +45,6 @@ describe('design tokens', () => {
     ['muted-foreground', 'accent'],
     ['primary', 'accent'], // its leaf (needs only 3:1, but it passes the stricter bar)
     ['secondary-foreground', 'secondary'],
-    ['night-foreground', 'night'], // the identifying screen
     ['foreground', 'secondary'],
     // Plant health: words use the -ink shades. The plain ok and warn colors are not text colors.
     ['ok-ink', 'ok-soft'],
@@ -64,7 +63,6 @@ describe('design tokens', () => {
     ['input', 'card'], // and against its own white fill
     ['ring', 'background'], // the focus ring
     ['ring', 'card'],
-    ['scan', 'night'], // the scan line
     ['ok', 'ok-soft'], // a health dot or icon on its tint
     ['warn', 'warn-soft'],
   ])('%s against %s has at least 3:1', (edge, neighbour) => {
@@ -82,5 +80,15 @@ describe('design tokens', () => {
       const { background_color, theme_color } = JSON.parse(manifest) as { background_color: string; theme_color: string }
       expect([background_color, theme_color]).toEqual([background, background])
     })
+  })
+})
+
+describe('the Identifying screen scan band', () => {
+  const band = /\.vf-band \.splash-scan \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+
+  it('is built from the tokens only: no hex, rgb or named colors', () => {
+    expect(band).toContain('var(--ok)')
+    expect(band).toContain('var(--vf-scan)')
+    expect(band).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\b(?:white|black)\b/)
   })
 })

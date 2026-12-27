@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { healthyCondition, unclearCondition } from '@/test/fixtures';
 import { server } from '@/test/server';
 import { UnreadableImageError } from '@/lib/resize-image';
+import identifyingScreenSource from './identifying-screen.tsx?raw';
 import { IdentifyFromPhoto } from './identify-from-photo';
 
 const resize = vi.hoisted(() => vi.fn());
@@ -96,8 +97,8 @@ describe('IdentifyFromPhoto', () => {
     const request = stubHangingRequest();
     const { user } = await choosePhoto();
 
-    const screenDialog = await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
-    expect(screenDialog).toHaveTextContent('Leaves, shape and colour. This usually takes a few seconds.');
+    const screenDialog = await screen.findByRole('dialog', { name: 'Looking closely' });
+    expect(screenDialog).toHaveTextContent('Finding the leaves…');
     expect(screenDialog.querySelector('img[src="blob:preview"]')).toBeInTheDocument();
     expect(screenDialog.querySelector('.splash-scan')).toBeInTheDocument();
     expect(screenDialog.querySelectorAll('.splash-corner')).toHaveLength(4);
@@ -110,22 +111,112 @@ describe('IdentifyFromPhoto', () => {
     expect(request.aborted).toBe(true); // the request is cancelled, not just hidden
   });
 
-  it('is a modal dialog: focus starts on Cancel, and the photos are decorative (no alt text to read twice)', async () => {
+  it('is a modal dialog: focus starts on Cancel, and the photo is decorative (the heading says what happens)', async () => {
     stubHangingRequest();
     await choosePhoto();
 
-    const dialog = await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
+    const dialog = await screen.findByRole('dialog', { name: 'Looking closely' });
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    expect(dialog.querySelectorAll('img')).toHaveLength(2); // blurred backdrop and the sharp photo
-    for (const img of dialog.querySelectorAll('img')) expect(img).toHaveAttribute('alt', '');
+    expect(dialog.querySelectorAll('img')).toHaveLength(1); // the photo, once, full screen: no blurred copy behind it
+    expect(dialog.querySelector('img')).toHaveAttribute('alt', '');
     // The page behind is hidden from screen readers while the dialog is open.
     expect(screen.queryByRole('button', { name: 'Identify from photo' })).not.toBeInTheDocument();
+  });
+
+  describe('the identifying screen', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const stubReducedMotion = () =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    const line = () => screen.getByRole('dialog').querySelector('p')!;
+
+    it('shows the first line, then changes it every couple of seconds and starts over', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      stubHangingRequest();
+      await choosePhoto();
+      await screen.findByRole('dialog', { name: 'Looking closely' });
+
+      expect(line()).toHaveTextContent('Finding the leaves…');
+      act(() => void vi.advanceTimersByTime(2200));
+      expect(line()).toHaveTextContent('Matching the species…');
+      act(() => void vi.advanceTimersByTime(2200));
+      expect(line()).toHaveTextContent('Checking how it looks…');
+      act(() => void vi.advanceTimersByTime(2200));
+      expect(line()).toHaveTextContent('Finding the leaves…');
+    });
+
+    it('stays on the first line when the user prefers reduced motion', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      stubReducedMotion();
+      stubHangingRequest();
+      await choosePhoto();
+      await screen.findByRole('dialog', { name: 'Looking closely' });
+
+      // One step is enough to see a cycling line move (a whole number of laps would land back on it).
+      act(() => void vi.advanceTimersByTime(2300));
+
+      expect(line()).toHaveTextContent('Finding the leaves…');
+    });
+
+    it('stops the timer when the screen closes', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      stubHangingRequest();
+      const { user } = await choosePhoto();
+      await screen.findByRole('dialog', { name: 'Looking closely' });
+      expect(vi.getTimerCount()).toBe(1);
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('has three dots, one warn and two ok, and a round Cancel button with an icon and no visible text', async () => {
+      stubHangingRequest();
+      await choosePhoto();
+      const dialog = await screen.findByRole('dialog', { name: 'Looking closely' });
+
+      const dots = [...dialog.querySelectorAll('[aria-hidden="true"] > span')];
+      expect(dots.map((dot) => (dot.className.match(/bg-(warn|ok)\b/) ?? [])[1])).toEqual(['warn', 'ok', 'ok']);
+      // The text in the sheet is centered.
+      const sheet = dialog.querySelector('h2')!.parentElement!;
+      expect(sheet).toHaveClass('items-center', 'text-center');
+      const buttons = within(dialog).getAllByRole('button');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]).toHaveAccessibleName('Cancel');
+      expect(buttons[0]).toHaveClass('rounded-full');
+      // The frame is laid over the whole photo area, later in the page: the button must sit above it to be tappable.
+      expect(buttons[0]).toHaveClass('z-10');
+      expect(buttons[0]).toHaveTextContent('');
+      expect(buttons[0].querySelector('svg')).toBeInTheDocument();
+    });
+
+    it('puts a large viewfinder over the photo above the sheet, with 28px side margins', async () => {
+      stubHangingRequest();
+      await choosePhoto();
+      const dialog = await screen.findByRole('dialog', { name: 'Looking closely' });
+
+      const frame = dialog.querySelector('.splash-vf')!;
+      expect(frame.parentElement).toHaveClass('inset-x-7', 'bottom-6'); // 1.75rem = 28px
+      expect(frame).toHaveClass('[--vf-w:100%]', '[--vf-h:100%]', 'vf-band'); // the soft glowing scan band
+      expect(dialog.querySelectorAll('.splash-corner')).toHaveLength(4);
+    });
+
+    it('uses design tokens only: no hex, rgb or white/black in the component', () => {
+      expect(identifyingScreenSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(identifyingScreenSource).not.toMatch(/\b(?:rgb|rgba|hsl|oklch)\(/);
+      expect(identifyingScreenSource).not.toMatch(/\b(?:bg|text|border|from|to|via)-(?:white|black)\b/);
+    });
   });
 
   it('Escape cancels, like the Cancel button', async () => {
     const request = stubHangingRequest();
     const { user } = await choosePhoto();
-    await screen.findByRole('dialog', { name: 'Looking closely at your plant' });
+    await screen.findByRole('dialog', { name: 'Looking closely' });
 
     await user.keyboard('{Escape}');
 

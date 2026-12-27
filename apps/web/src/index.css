@@ -38,9 +38,9 @@
   --warn-soft: #fbebd8;
   --warn-ink: #8f4a0a;
   --neutral: #a19e94;
-  /* Used by the identifying screen (a dark, full-screen view). */
+  /* Used over a photo: the shade under the top buttons, the scan line and the viewfinder corners. */
   --night: #151a16;
-  --night-foreground: #faf9f5;
+  --on-photo: #ffffff;
   --scan: #e3f3e6; /* the scan line */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -75,7 +75,7 @@
 
   /* The look's own tokens: rounded-card, rounded-sheet, spacing "tap" and "screen". */
   --color-night: var(--night);
-  --color-night-foreground: var(--night-foreground);
+  --color-on-photo: var(--on-photo);
   --color-scan: var(--scan);
   --radius-card: 1.625rem; /* 26px: photo cards, tiles */
   --radius-sheet: 1.75rem; /* 28px: the sheet over a photo, bottom sheets */
@@ -196,10 +196,11 @@
   gap: 20px;
   z-index: 100;
 }
-/* The viewfinder's size, corner and colors are variables: the splash uses these defaults, the
-   Identifying screen sets bigger, white ones (components/plants/identifying-screen.tsx). The
-   defaults are in the components layer on purpose: unlayered CSS would beat Tailwind's utility
-   classes, and the Identifying screen sets them with utility classes. */
+/* The viewfinder's size (a square, or --vf-w and --vf-h for a rectangle), corner and colors are
+   variables: the splash uses these defaults, the Identifying screen sets a big, white one
+   (components/plants/identifying-screen.tsx). The defaults are in the components layer on purpose:
+   unlayered CSS would beat Tailwind's utility classes, and the Identifying screen sets them with
+   utility classes. */
 @layer components {
   .splash-vf {
     --vf-size: 128px;
@@ -210,8 +211,8 @@
   }
 }
 .splash-vf {
-  width: var(--vf-size);
-  height: var(--vf-size);
+  width: var(--vf-w, var(--vf-size));
+  height: var(--vf-h, var(--vf-size));
   position: relative;
   display: flex;
   align-items: center;
@@ -235,12 +236,23 @@
   /* One cycle: down, then back up. The end of a cycle is when the splash may leave. */
   animation: splash-scan 1.8s ease-in-out infinite;
 }
+/* The Identifying screen's scan line is a soft glowing band instead: it fades in from clear to
+   green going down, ends in a brighter edge, and the glow spills a little below it. Only colors
+   from the tokens. The element's bottom edge is what travels, so the band trails behind it. */
+.vf-band .splash-scan {
+  height: 72px;
+  border-radius: 0;
+  border-bottom: 2px solid var(--vf-scan);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ok) 55%, transparent));
+  box-shadow: 0 4px 18px 2px color-mix(in srgb, var(--ok) 45%, transparent);
+  transform: translateY(-100%);
+}
 @keyframes splash-scan {
   0% {
     top: 10px;
   }
   50% {
-    top: calc(var(--vf-size) - 14px);
+    top: calc(100% - 14px);
   }
   100% {
     top: 10px;
