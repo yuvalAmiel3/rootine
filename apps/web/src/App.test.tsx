@@ -92,7 +92,7 @@ describe('App signing in', () => {
 
     await fillLogin();
 
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
 
@@ -125,7 +125,7 @@ describe('App signing in', () => {
     await user.type(screen.getByLabelText('Password'), 'secret-password');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it('shows the login error and stays on the form', async () => {
@@ -145,7 +145,7 @@ describe('App signing in', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
 
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it.each([404, 503])('says the demo is unavailable on a %i', async (status) => {
@@ -199,12 +199,12 @@ describe('App signing out', () => {
 
     // Sign in again: the address was reset, so the user lands on home, not on the profile.
     await fillLogin();
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.queryByText(hello('Ada'))).not.toBeInTheDocument();
 
     // And Back does not return to the profile: the logout replaced that history entry.
     await user.click(screen.getByRole('button', { name: 'Browser back' }));
-    expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.queryByText(hello('Ada'))).not.toBeInTheDocument();
   });
 
@@ -364,7 +364,7 @@ describe('App routes for signed-in users', () => {
       { route },
     );
 
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(address()).toHaveTextContent(/^\/$/);
   });
 
@@ -384,7 +384,7 @@ describe('App routes for signed-in users', () => {
 });
 
 describe('App after signing in from each screen', () => {
-  const home = () => screen.findByRole('heading', { name: 'Your jungle' });
+  const home = () => screen.findByRole('heading', { name: 'Your plants' });
   const renderAtWithWhere = (route: string) =>
     renderWithClient(
       <>

@@ -618,7 +618,7 @@ describe('AddPlantPage: starting from the bottom nav and loading', () => {
   });
 });
 
-describe('Home "Add plant" button', () => {
+describe('Home "Scan a plant" button', () => {
   it('opens the add form', async () => {
     const user = userEvent.setup();
     renderWithClient(
@@ -628,7 +628,7 @@ describe('Home "Add plant" button', () => {
       </Routes>,
     );
 
-    await user.click(await screen.findByRole('link', { name: 'Add plant' }));
+    await user.click(await screen.findByRole('link', { name: 'Scan a plant' }));
 
     expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
   });
