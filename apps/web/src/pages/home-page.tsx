@@ -81,7 +81,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5">
+    <div className="grid grid-cols-1 gap-5 pb-20">
       <header className="flex items-end justify-between gap-3 pt-6">
         {/* min-w-0: lets the greeting truncate (one line) instead of pushing the avatar away. */}
         <div className="grid min-w-0 flex-1 gap-1">

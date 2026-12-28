@@ -2,13 +2,14 @@ import { ScanLine } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 
-// The floating "Scan a plant" button on Home. It opens Add plant and asks it to open the photo
+// The floating "Scan a plant" button on Home. It sits just above the bottom nav (the round
+// button of the nav pill rises about 1.5rem over the pill, so the button clears it). It opens Add plant and asks it to open the photo
 // picker right away (see IdentifyFromPhoto, autoStart). A fade of the page colour sits behind
 // it so the cards do not run into it; the fade itself ignores taps, so the list stays scrollable.
 // `wide` is the full-width version of the empty state.
 export function ScanButton({ wide = false }: { wide?: boolean }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-background from-60% to-transparent px-screen pt-10 pb-[calc(env(safe-area-inset-bottom)+1.75rem)]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-background from-60% to-transparent px-screen pt-10 pb-[calc(env(safe-area-inset-bottom)+7.25rem)]">
       <div className="mx-auto flex max-w-md justify-center">
         <Link
           to="/plants/new"

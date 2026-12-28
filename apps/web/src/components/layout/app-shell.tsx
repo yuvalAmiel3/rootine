@@ -4,9 +4,8 @@ import { Brand } from '@/components/auth/brand';
 import { AvatarLink } from './avatar-link';
 import { BottomNav } from './bottom-nav';
 
-// The page and, on the tabs other than Home, a header with the brand and the avatar, and the
-// bottom nav. Home has its own greeting header (with the avatar) and its own scan button, so the
-// shell leaves both out there.
+// The page, the bottom nav and, on the tabs other than Home, a header with the brand and the
+// avatar. Home has its own greeting header (with the avatar), so the shell leaves it out there.
 export function AppShell({ user }: { user: User }) {
   const onHome = useLocation().pathname === '/';
 
@@ -22,8 +21,7 @@ export function AppShell({ user }: { user: User }) {
       <main className="flex-1 px-screen pb-[calc(8rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-      {/* Home has its own floating "Scan a plant" button instead of the nav. */}
-      {!onHome && <BottomNav />}
+      <BottomNav />
     </div>
   );
 }

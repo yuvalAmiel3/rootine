@@ -18,14 +18,16 @@ const shellHeader = () => screen.getByRole('main').previousElementSibling as HTM
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
 
 describe('App shell', () => {
-  it('shows the greeting header with the avatar and the floating scan button on Home, and no bottom nav', async () => {
+  it('shows the greeting header with the avatar, the bottom nav and the scan button above it on Home', async () => {
     signedIn();
     renderWithClient(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveTextContent('A');
     expect(screen.getByRole('link', { name: 'Scan a plant' })).toBeVisible();
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
+    expect(nav()).toBeVisible();
   });
 
   it('has one profile avatar on Home (in the greeting) and one in the header of the other tabs', async () => {
@@ -75,13 +77,16 @@ describe('App shell', () => {
     expect(home.querySelector('svg')).not.toHaveClass('fill-current');
   });
 
-  it('goes from Ask to Home, which swaps the nav for the scan button', async () => {
+  it('goes between Home and Ask with the nav, marking the current tab; the scan button belongs to Home', async () => {
     signedIn();
-    renderWithClient(<App />, { route: '/ask' });
+    renderWithClient(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('heading', { name: 'Ask Rootine' });
+    await screen.findByRole('heading', { name: 'Your plants' });
+    await user.click(screen.getByRole('link', { name: 'Ask' }));
+    expect(await screen.findByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Home' }));
 
@@ -140,7 +145,7 @@ describe('App shell', () => {
 
     await user.click(screen.getByRole('link', { name: 'Go back' }));
     expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Scan a plant' })).toBeVisible();
+    expect(nav()).toBeVisible();
   });
 
   it('shows a not-found page, with the nav, for an unknown address', async () => {
@@ -158,6 +163,19 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Your plants, remembered.' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
   });
+  it('resets the search and room filters when the Home tab is tapped', async () => {
+    signedIn();
+    renderWithClient(<App />, { route: '/?q=fig' });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('searchbox')).toHaveValue('fig');
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(6));
+  });
+
   it('opens a plant from the grid, without the nav, and Back keeps the room filter', async () => {
     signedIn();
     renderWithClient(<App />, { route: `/?room=${kitchen.id}` });
