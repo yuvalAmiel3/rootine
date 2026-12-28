@@ -21,6 +21,7 @@ model User {
   identificationUsage IdentificationUsage[]
   plantPhotos         PlantPhoto[]
   photoUploads        PhotoUpload[]
+  analyses            Analysis[]
 
   @@map("users")
 }
@@ -67,8 +68,13 @@ model Plant {
   room         Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   // Optional. Null when the user gave none; it is never filled in from speciesLabel.
   nickname     String?
-  // Free text for now; a plant_types table comes with the identification feature.
+  // What the user sees and edits. Free text: a species typed by hand, or one without a scientific
+  // name, has no species row.
   speciesLabel String       @map("species_label")
+  // The kind of plant, when it is known. Null for plants added before species existed and for
+  // species typed by hand. Restrict: a species that plants point to cannot be deleted by accident.
+  speciesId    String?      @map("species_id")
+  species      Species?     @relation(fields: [speciesId], references: [id], onDelete: Restrict)
   // Always null until real uploads (S3) exist.
   photoUrl     String?      @map("photo_url")
   photos       PlantPhoto[]
@@ -77,6 +83,7 @@ model Plant {
 
   @@index([userId])
   @@index([roomId])
+  @@index([speciesId])
   @@map("plants")
 }
 
@@ -116,6 +123,7 @@ model PlantPhoto {
   source     PhotoSource
   takenAt    DateTime    @default(now()) @map("taken_at")
   createdAt  DateTime    @default(now()) @map("created_at")
+  analyses   Analysis[]
 
   @@index([plantId, takenAt(sort: Desc)])
   @@index([userId])
@@ -137,4 +145,74 @@ model PhotoUpload {
   @@index([sessionId, createdAt])
   @@index([createdAt])
   @@map("photo_uploads")
+}
+
+// The kind of plant. Shared by every user, so it has no owner. A row is created when a plant is
+// added from an identification that gave a scientific name (names only: nothing curated is ever
+// written by the AI). The scientific name is normalised before it is written ("Genus species"),
+// so one species cannot get two rows.
+model Species {
+  id             String   @id @default(uuid())
+  scientificName String   @unique @map("scientific_name")
+  commonName     String   @map("common_name")
+  createdAt      DateTime @default(now()) @map("created_at")
+  plants         Plant[]
+
+  @@map("species")
+}
+
+// The closed lists of the identification result (packages/shared/src/identify.ts), as database enums.
+enum ConditionStatus {
+  healthy
+  symptom
+  unclear
+
+  @@map("condition_status")
+}
+
+enum Symptom {
+  yellowing_lower_leaves
+  brown_tips
+  brown_spots
+  drooping
+  pale_or_bleached
+  pests_visible
+
+  @@map("symptom")
+}
+
+// What the AI said about one photo, and what produced it. Written when a plant is scanned, with no
+// photo yet (photoId null); linked to the photo when the plant is added. An analysis that is never
+// linked is deleted after 7 days. Comparisons and plant status are computed from these, not stored.
+model Analysis {
+  id              String          @id @default(uuid())
+  userId          String          @map("user_id")
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Null until the plant is added. A deleted photo (or plant) takes its analyses with it.
+  photoId         String?         @map("photo_id")
+  photo           PlantPhoto?     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  // What produced it, for evals and re-runs.
+  model           String
+  promptVersion   String          @map("prompt_version")
+  latencyMs       Int?            @map("latency_ms")
+  isPlant         Boolean         @map("is_plant")
+  // Up to 3 of { commonName, scientificName | null, confidence }, validated with the shared Zod schema.
+  candidates      Json
+  // Confidence of the first candidate (null when there are none): the same number as candidates[0],
+  // kept as a column so "how often is the model unsure?" is a plain query.
+  topConfidence   Float?          @map("top_confidence")
+  // Which candidate (0-2) the user confirmed. Null: typed by hand, or none picked.
+  chosenIndex     Int?            @map("chosen_index")
+  conditionStatus ConditionStatus @map("condition_status")
+  // An empty list when there are none. The migration also makes the column NOT NULL by hand (Prisma
+  // does not for lists), so an empty list is the only way to say "no symptoms".
+  symptoms        Symptom[]       @default([])
+  // note is about identifying (not a plant, too blurry); conditionNote is about health.
+  note            String?
+  conditionNote   String?         @map("condition_note")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  @@index([photoId])
+  @@index([userId, createdAt])
+  @@map("analyses")
 }
