@@ -13,7 +13,7 @@ describe('HomePage', () => {
   it('shows a loading state, then the plants with their species and room', async () => {
     renderWithClient(<HomePage />);
 
-    expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.getByRole('status', { name: 'Loading your plants' })).toBeVisible();
 
     expect(await screen.findByText('Monty')).toBeVisible();
@@ -48,11 +48,35 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', '/profile');
   });
 
-  it('keeps a real heading and puts the plant summary next to it', async () => {
+  it('keeps a real heading, with the greeting above it', async () => {
     renderWithClient(<HomePage />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Your jungle' })).toBeVisible();
-    expect(await screen.findByText('6 plants · 3 rooms')).toBeVisible();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Your plants' });
+    expect(heading).toBeVisible();
+    expect(heading.previousElementSibling).toHaveTextContent(/^Good (morning|afternoon|evening)/);
+    expect(await screen.findByText('Monty')).toBeVisible();
+  });
+
+  it('puts the total on "All" and the room\'s plants on its chip, in a badge', async () => {
+    renderWithClient(<HomePage />);
+
+    expect(await screen.findByRole('button', { name: 'All 6' })).toBeVisible();
+    expect(within(screen.getByRole('button', { name: 'Kitchen 2' })).getByText('2')).toBeVisible();
+  });
+
+  it('shows the name, then the species and the room on one line, on each card', async () => {
+    renderWithClient(<HomePage />);
+
+    const monty = await screen.findByRole('link', { name: /Monty/ });
+    expect(monty).toHaveTextContent('Monty');
+    expect(monty).toHaveTextContent('Monstera · Living room');
+  });
+
+  it('has no extra scan button with plants: the raised button of the nav is the way to scan', async () => {
+    renderWithClient(<HomePage />);
+
+    await screen.findByText('Monty');
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument();
   });
 
   it('links each card to its plant', async () => {
@@ -86,13 +110,21 @@ describe('HomePage', () => {
     expect(img).toHaveAttribute('src', 'https://example.com/monty.jpg');
   });
 
-  it('shows an empty state with a way to add the first plant', async () => {
+  it('shows the empty state: the box, the three steps and a wide scan button; no chips, no search', async () => {
     server.use(http.get('/api/plants', () => HttpResponse.json({ items: [] })));
     renderWithClient(<HomePage />);
 
     expect(await screen.findByRole('heading', { name: 'Add your first plant' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Add a plant' })).toHaveAttribute('href', '/plants/new');
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    const steps = screen.getAllByRole('listitem').map((step) => step.textContent);
+    expect(steps).toEqual([
+      '1Snap your plantOr pick a photo you already have',
+      '2We identify itAnd check how it looks today',
+      '3We remember itNext photo, we show you what changed',
+    ]);
+    expect(screen.getByRole('link', { name: 'Scan a plant' })).toHaveAttribute('href', '/plants/new');
+    expect(screen.getByRole('link', { name: 'Scan a plant' })).toHaveClass('w-full');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^All/ })).not.toBeInTheDocument();
   });
 
   it('shows an error with a Retry button, and recovers', async () => {
@@ -141,24 +173,24 @@ describe('HomePage room chips', () => {
   it('shows "All" and one chip per room with its plant count', async () => {
     renderHome();
 
-    expect(await screen.findByRole('button', { name: 'Living room · 2' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Bedroom · 2' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Kitchen · 2' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Living room 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Bedroom 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Kitchen 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('filters by room when a chip is clicked, and "All" shows everything again', async () => {
     renderHome();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Kitchen · 2' }));
+    await user.click(await screen.findByRole('button', { name: 'Kitchen 2' }));
 
     await waitFor(() => expect(plantNames()).toEqual(['Pothos', 'Pepper']));
-    expect(screen.getByRole('button', { name: 'Kitchen · 2' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Kitchen 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'false');
     expect(address()).toBe(`?room=${kitchen.id}`);
 
-    await user.click(screen.getByRole('button', { name: 'All' }));
+    await user.click(screen.getByRole('button', { name: /^All/ }));
 
     await waitFor(() => expect(plantNames()).toHaveLength(6));
     expect(address()).toBe('');
@@ -168,7 +200,7 @@ describe('HomePage room chips', () => {
     renderHome(`/?room=${livingRoom.id}`);
 
     await waitFor(() => expect(plantNames()).toEqual(['Monty', 'Fig']));
-    expect(await screen.findByRole('button', { name: 'Living room · 2' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Living room 2' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -178,7 +210,7 @@ describe('HomePage room chips', () => {
     renderHome('/?room=nope');
 
     await waitFor(() => expect(plantNames()).toHaveLength(6));
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -188,8 +220,8 @@ describe('HomePage room chips', () => {
 
     await waitFor(() => expect(plantNames()).toHaveLength(6));
     // No room chips, just All and the way to add a room.
-    expect(screen.getAllByRole('button', { name: /./ }).map((b) => b.textContent)).toEqual(['All', '+ New room']);
-    expect(screen.getByRole('button', { name: 'All' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /./ }).map((b) => b.textContent)).toEqual(['All6', '+ New room']);
+    expect(screen.getByRole('button', { name: /^All/ })).toBeVisible();
   });
 });
 
@@ -202,7 +234,7 @@ describe('HomePage search', () => {
 
     await waitFor(() => expect(plantNames()).toEqual(['Fig']));
     expect(address()).toBe('?q=fig');
-    expect(screen.getByRole('button', { name: 'Living room · 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Living room 2' })).toBeVisible();
 
     await user.clear(screen.getByRole('searchbox'));
 
@@ -222,7 +254,7 @@ describe('HomePage search', () => {
     const user = userEvent.setup();
     await waitFor(() => expect(plantNames()).toEqual(['Pepper']));
 
-    await user.click(await screen.findByRole('button', { name: 'Kitchen · 2' }));
+    await user.click(await screen.findByRole('button', { name: 'Kitchen 2' }));
 
     await waitFor(() => expect(address()).toBe(`?q=pe&room=${kitchen.id}`));
     expect(screen.getByRole('searchbox')).toHaveValue('pe');

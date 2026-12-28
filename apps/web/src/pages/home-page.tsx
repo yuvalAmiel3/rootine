@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { AvatarLink } from '@/components/layout/avatar-link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -8,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyPlants } from '@/components/plants/empty-plants';
 import { PlantCard } from '@/components/plants/plant-card';
 import { PlantSearch } from '@/components/plants/plant-search';
-import { PlantsSummary } from '@/components/plants/plants-summary';
 import { PlantsSkeleton } from '@/components/plants/plants-skeleton';
 import { RoomChips } from '@/components/plants/room-chips';
+import { ScanButton } from '@/components/plants/scan-button';
 import { useMe } from '@/lib/auth';
 import { greeting } from '@/lib/greeting';
 import { usePlants, useRooms } from '@/lib/plants';
@@ -67,9 +66,13 @@ export function HomePage() {
   const user = useMe().data;
   const hello = greeting(new Date(), user?.displayName);
   const plants = usePlants({ roomId, q: q || undefined });
+  // The whole collection (the same cache entry as the unfiltered list): the count on "All" must
+  // not change with the search or a room.
+  const everyPlant = usePlants();
   const rooms = useRooms();
   const roomNames = new Map(rooms.data?.map((room) => [room.id, room.name]));
   const hasFilters = Boolean(roomId || q);
+  const isEmpty = plants.isSuccess && plants.data.length === 0 && !hasFilters;
 
   const clearFilters = () => {
     lastQ.current = '';
@@ -79,10 +82,10 @@ export function HomePage() {
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <header className="flex items-center justify-between gap-3 pt-4">
+      <header className="flex items-end justify-between gap-3 pt-6">
         {/* min-w-0: lets the greeting truncate (one line) instead of pushing the avatar away. */}
         <div className="grid min-w-0 flex-1 gap-1">
-          <p className="truncate text-[1.625rem] leading-tight font-extrabold tracking-tight">
+          <p className="truncate font-mono text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
             {hello.salutation}
             {hello.name && (
               <>
@@ -90,32 +93,22 @@ export function HomePage() {
               </>
             )}
           </p>
+          <h1 className="font-heading text-4xl leading-none font-bold tracking-[-0.035em]">Your plants</h1>
         </div>
         {user && <AvatarLink user={user} />}
       </header>
 
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-xl font-extrabold tracking-tight">Your jungle</h1>
-        <PlantsSummary />
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
+      {!isEmpty && (
+        <>
           <PlantSearch value={text} onChange={setText} />
-        </div>
-        <Link
-          to="/plants/new"
-          aria-label="Add plant"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-card text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <Plus className="size-5" aria-hidden="true" />
-        </Link>
-      </div>
-      <RoomChips
-        rooms={rooms.data ?? []}
-        selectedRoomId={roomId}
-        onSelect={(id) => updateParams({ room: id })}
-      />
+          <RoomChips
+            rooms={rooms.data ?? []}
+            selectedRoomId={roomId}
+            allCount={everyPlant.data?.length}
+            onSelect={(id) => updateParams({ room: id })}
+          />
+        </>
+      )}
 
       {plants.isPending && <PlantsSkeleton />}
 
@@ -130,7 +123,12 @@ export function HomePage() {
         </div>
       )}
 
-      {plants.isSuccess && plants.data.length === 0 && !hasFilters && <EmptyPlants />}
+      {isEmpty && (
+        // The extra bottom room keeps the last step clear of the scan button.
+        <div className="pb-16">
+          <EmptyPlants />
+        </div>
+      )}
 
       {plants.isSuccess && plants.data.length === 0 && hasFilters && (
         <div className="grid justify-items-center gap-3 py-12 text-center">
@@ -144,7 +142,7 @@ export function HomePage() {
       {plants.isSuccess && plants.data.length > 0 && (
         <ul
           className={cn(
-            'grid grid-cols-2 gap-3 transition-opacity',
+            'grid grid-cols-2 gap-2.5 transition-opacity',
             plants.isPlaceholderData && 'opacity-60',
           )}
         >
@@ -158,6 +156,9 @@ export function HomePage() {
           ))}
         </ul>
       )}
+
+      {/* With plants, the raised scan button of the bottom nav is the way to scan. */}
+      {isEmpty && <ScanButton />}
     </div>
   );
 }

@@ -18,35 +18,43 @@ const shellHeader = () => screen.getByRole('main').previousElementSibling as HTM
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
 
 describe('App shell', () => {
-  it('shows the header with the avatar and the bottom nav on the home screen', async () => {
+  it('shows the greeting header with the avatar and the bottom nav, with its raised scan button, on Home', async () => {
     signedIn();
     renderWithClient(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveTextContent('A');
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Identify a plant from a photo' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument(); // only the empty state has it
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
+    expect(nav()).toBeVisible();
   });
 
   it('has one profile avatar on Home (in the greeting) and one in the header of the other tabs', async () => {
     signedIn();
     renderWithClient(<App />);
-    const user = userEvent.setup();
-    await screen.findByRole('heading', { name: 'Your jungle' });
+    await screen.findByRole('heading', { name: 'Your plants' });
 
     expect(screen.getAllByRole('link', { name: 'Open profile' })).toHaveLength(1);
     expect(shellHeader()).toBeNull();
+  });
 
-    await user.click(screen.getByRole('link', { name: 'Ask' }));
+  it('shows the header with the brand and the avatar, and the bottom nav, on Ask', async () => {
+    signedIn();
+    renderWithClient(<App />, { route: '/ask' });
+
+    expect(await screen.findByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
     expect(screen.getAllByRole('link', { name: 'Open profile' })).toHaveLength(1);
     expect(within(shellHeader()!).getByText('Rootine')).toBeVisible();
+    expect(nav()).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument();
   });
 
   it('the nav pill is solid white, so photos scrolling under it do not show through', async () => {
     signedIn();
-    renderWithClient(<App />);
-    await screen.findByRole('heading', { name: 'Your jungle' });
+    renderWithClient(<App />, { route: '/ask' });
+    await screen.findByRole('heading', { name: 'Ask Rootine' });
 
     const pill = nav().firstElementChild!;
     expect(pill).toHaveClass('bg-card');
@@ -56,33 +64,34 @@ describe('App shell', () => {
 
   it('tints the whole slot of the current tab and fills its icon; the other tab has neither', async () => {
     signedIn();
-    renderWithClient(<App />);
-    await screen.findByRole('heading', { name: 'Your jungle' });
+    renderWithClient(<App />, { route: '/ask' });
+    await screen.findByRole('heading', { name: 'Ask Rootine' });
 
     const home = screen.getByRole('link', { name: 'Home' });
     const ask = screen.getByRole('link', { name: 'Ask' });
 
     // The link itself is the slot, so the tint fills it evenly (not a smaller pill inside it).
-    expect(home).toHaveClass('flex-1', 'bg-secondary');
-    expect(home.querySelector('svg')).toHaveClass('fill-current');
-    expect(ask).toHaveClass('flex-1');
-    expect(ask).not.toHaveClass('bg-secondary');
-    expect(ask.querySelector('svg')).not.toHaveClass('fill-current');
+    expect(ask).toHaveClass('flex-1', 'bg-secondary');
+    expect(ask.querySelector('svg')).toHaveClass('fill-current');
+    expect(home).toHaveClass('flex-1');
+    expect(home).not.toHaveClass('bg-secondary');
+    expect(home.querySelector('svg')).not.toHaveClass('fill-current');
   });
 
-  it('moves between Home and Ask, marking the current tab', async () => {
+  it('goes between Home and Ask with the nav, marking the current tab', async () => {
     signedIn();
     renderWithClient(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('heading', { name: 'Your jungle' });
-
+    await screen.findByRole('heading', { name: 'Your plants' });
     await user.click(screen.getByRole('link', { name: 'Ask' }));
-    expect(screen.getByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
 
     await user.click(screen.getByRole('link', { name: 'Home' }));
-    expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
+
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('the round button opens Add plant and asks for the photo picker right away', async () => {
@@ -114,7 +123,7 @@ describe('App shell', () => {
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole('button', { name: 'Go back' }));
-    await screen.findByRole('heading', { name: 'Your jungle' });
+    await screen.findByRole('heading', { name: 'Your plants' });
     expect(click).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('link', { name: 'Identify a plant from a photo' }));
@@ -135,7 +144,7 @@ describe('App shell', () => {
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Go back' }));
-    expect(await screen.findByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(nav()).toBeVisible();
   });
 
@@ -145,7 +154,7 @@ describe('App shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: 'Back to your plants' }));
-    expect(screen.getByRole('heading', { name: 'Your jungle' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your plants' })).toBeVisible();
   });
 
   it('sends signed-out visitors to the welcome screen, whatever address they open', async () => {
@@ -179,7 +188,7 @@ describe('App shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Go back' }));
 
-    expect(await screen.findByRole('button', { name: 'Kitchen · 2' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Kitchen 2' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

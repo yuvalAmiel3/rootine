@@ -22,7 +22,7 @@ function fakeRooms(duplicate = false) {
 }
 
 describe('HomePage room chips with right-to-left names', () => {
-  it('keeps the room name in its own <bdi>, so the count stays after it ("סלון · 3", not "3 · סלון")', async () => {
+  it('keeps the room name in its own <bdi>, and the count in a badge after it, on the same side ("סלון" then 3)', async () => {
     server.use(
       http.get('/api/rooms', () =>
         HttpResponse.json({ items: [makeRoom({ id: '11111111-1111-4111-8111-111111111111', name: 'סלון', plantCount: 3 })] }),
@@ -30,11 +30,9 @@ describe('HomePage room chips with right-to-left names', () => {
     );
     renderWithClient(<HomePage />);
 
-    const chip = await screen.findByRole('button', { name: 'סלון · 3' });
+    const chip = await screen.findByRole('button', { name: 'סלון 3' });
     expect(within(chip).getByText('סלון').tagName).toBe('BDI');
-    // The " · 3" is outside the isolate: it follows the page's own direction.
-    expect(chip.querySelector('bdi')!.nextSibling!.textContent).toBe(' · ');
-    expect(chip).toHaveTextContent('סלון · 3');
+    expect(chip.querySelector('bdi')!.nextElementSibling).toHaveTextContent(/^3$/);
   });
 });
 
@@ -48,7 +46,7 @@ describe('HomePage "+ New room" chip', () => {
     await user.type(screen.getByLabelText('New room name'), 'Office');
     await user.click(screen.getByRole('button', { name: 'Add room' }));
 
-    expect(await screen.findByRole('button', { name: 'Office · 0' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Office 0' })).toBeVisible();
     expect(screen.queryByLabelText('New room name')).not.toBeInTheDocument();
   });
 
