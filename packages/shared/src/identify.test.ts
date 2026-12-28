@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plantConditionSchema } from './identify.js';
+import { identifyResponseSchema, plantConditionSchema } from './identify.js';
 
 const accepts = (value: unknown) => plantConditionSchema.safeParse(value).success;
 
@@ -54,5 +54,24 @@ describe('plantConditionSchema', () => {
 
   it('rejects an unknown status', () => {
     expect(accepts({ status: 'dying', symptoms: [], note: null })).toBe(false);
+  });
+});
+
+describe('identifyResponseSchema', () => {
+  const result = {
+    isPlant: true,
+    candidates: [{ commonName: 'Monstera', scientificName: null, confidence: 0.9 }],
+    note: null,
+    condition: { status: 'healthy', symptoms: [], note: null },
+  };
+  const id = '0b4e7a52-6f0e-4c1a-9a53-2f4a1f6f2b11';
+
+  it('accepts a result with the id of its saved analysis', () => {
+    expect(identifyResponseSchema.parse({ ...result, analysisId: id }).analysisId).toBe(id);
+  });
+
+  it('accepts a result without one (saving failed), and rejects an id that is not a uuid', () => {
+    expect(identifyResponseSchema.safeParse(result).success).toBe(true);
+    expect(identifyResponseSchema.safeParse({ ...result, analysisId: 'abc' }).success).toBe(false);
   });
 });

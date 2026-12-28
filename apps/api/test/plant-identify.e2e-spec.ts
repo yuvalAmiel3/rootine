@@ -13,7 +13,7 @@ const drying = { status: 'symptom', symptoms: ['brown_tips', 'drooping'], note: 
 const unclear = { status: 'unclear', symptoms: [], note: null };
 
 // A stand-in for Gemini: the tests decide what it answers. No network is ever used.
-const llm = { isConfigured: true, generateStructured: jest.fn() };
+const llm = { isConfigured: true, modelName: 'test-model', generateStructured: jest.fn() };
 
 describe('POST /api/plants/identify (e2e)', () => {
   let testApp: TestApp;
@@ -107,7 +107,7 @@ describe('POST /api/plants/identify (e2e)', () => {
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [monstera, pothos], note: null, condition: drying });
+      expect(res.body).toEqual({ analysisId: expect.any(String), isPlant: true, candidates: [monstera, pothos], note: null, condition: drying });
     });
 
     it('returns "not a plant" with an empty list even if the model listed candidates', async () => {
@@ -116,7 +116,7 @@ describe('POST /api/plants/identify (e2e)', () => {
       const res = await identify(ann.cookie).expect(200);
 
       // Nothing to assess: a health claim about a table is dropped.
-      expect(res.body).toEqual({ isPlant: false, candidates: [], note: 'A table.', condition: unclear });
+      expect(res.body).toEqual({ analysisId: expect.any(String), isPlant: false, candidates: [], note: 'A table.', condition: unclear });
     });
 
     it('returns "a plant, but not identified" as a normal answer', async () => {
@@ -125,7 +125,7 @@ describe('POST /api/plants/identify (e2e)', () => {
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [], note: 'Too blurry.', condition: blurry });
+      expect(res.body).toEqual({ analysisId: expect.any(String), isPlant: true, candidates: [], note: 'Too blurry.', condition: blurry });
     });
 
     it('still answers 200 with "unclear" when the model gave no condition at all', async () => {
@@ -133,7 +133,7 @@ describe('POST /api/plants/identify (e2e)', () => {
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [monstera], note: null, condition: unclear });
+      expect(res.body).toEqual({ analysisId: expect.any(String), isPlant: true, candidates: [monstera], note: null, condition: unclear });
     });
 
     it('still answers 200 with "unclear" when the condition contradicts itself', async () => {
@@ -142,12 +142,78 @@ describe('POST /api/plants/identify (e2e)', () => {
 
       const res = await identify(ann.cookie).expect(200);
 
-      expect(res.body).toEqual({ isPlant: true, candidates: [monstera], note: null, condition: unclear });
+      expect(res.body).toEqual({ analysisId: expect.any(String), isPlant: true, candidates: [monstera], note: null, condition: unclear });
     });
 
-    it('saves nothing: no plants are created', async () => {
+    it('creates no plant (the user confirms the form first)', async () => {
       await identify(ann.cookie).expect(200);
       expect(await testApp.prisma.plant.count()).toBe(0);
+    });
+  });
+
+  describe('the saved analysis', () => {
+    it('is saved with the result, who scanned and what produced it, and has no photo yet', async () => {
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [pothos, monstera], note: null, condition: drying });
+
+      const res = await identify(ann.cookie).expect(200);
+
+      const saved = await testApp.prisma.analysis.findUniqueOrThrow({ where: { id: res.body.analysisId } });
+      expect(saved).toMatchObject({
+        userId: ann.id,
+        photoId: null,
+        model: 'test-model',
+        promptVersion: 'identify-v2',
+        isPlant: true,
+        candidates: [monstera, pothos], // the same order the user sees
+        topConfidence: 0.9,
+        chosenIndex: null,
+        conditionStatus: 'symptom',
+        symptoms: ['brown_tips', 'drooping'],
+        note: null,
+        conditionNote: 'The leaf tips look dry.',
+      });
+      expect(saved.latencyMs).toBeGreaterThanOrEqual(0);
+      expect(await testApp.prisma.plantPhoto.count()).toBe(0); // the photo itself is not stored
+    });
+
+    it('is saved for a photo that is not a plant, and for a plant that was not identified', async () => {
+      llm.generateStructured.mockResolvedValue({ isPlant: false, candidates: [monstera], note: 'A table.', condition: healthy });
+      const table = await identify(ann.cookie).expect(200);
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [], note: 'Too blurry.', condition: unclear });
+      const blurry = await identify(ann.cookie).expect(200);
+
+      expect(table.body.analysisId).not.toBe(blurry.body.analysisId);
+      const byId = (id: string) => testApp.prisma.analysis.findUniqueOrThrow({ where: { id } });
+      expect(await byId(table.body.analysisId)).toMatchObject({ isPlant: false, candidates: [], topConfidence: null, conditionStatus: 'unclear' });
+      expect(await byId(blurry.body.analysisId)).toMatchObject({ isPlant: true, candidates: [], topConfidence: null, note: 'Too blurry.' });
+    });
+
+    it('saves the repaired condition, the one the user sees, not the contradictory one the model gave', async () => {
+      const contradictory = { status: 'healthy', symptoms: ['drooping'], note: 'Looks fine.' };
+      llm.generateStructured.mockResolvedValue({ isPlant: true, candidates: [monstera], note: null, condition: contradictory });
+
+      const res = await identify(ann.cookie).expect(200);
+
+      const saved = await testApp.prisma.analysis.findUniqueOrThrow({ where: { id: res.body.analysisId } });
+      expect(saved).toMatchObject({ conditionStatus: 'unclear', symptoms: [], conditionNote: null });
+    });
+
+    it('is kept per scan: two scans, two rows, each owned by the one who scanned', async () => {
+      await identify(ann.cookie).expect(200);
+      await identify(bob.cookie).expect(200);
+
+      const rows = await testApp.prisma.analysis.findMany();
+      expect(rows.map((row) => row.userId).sort()).toEqual([ann.id, bob.id].sort());
+    });
+
+    it('is not saved when the model fails, the photo is refused or the limit is reached', async () => {
+      llm.generateStructured.mockRejectedValue(new LlmOutputError('bad'));
+      await identify(ann.cookie).expect(502);
+      await identify(ann.cookie, Buffer.from('just some text'), 'photo.jpg').expect(415);
+      await identify(ann.cookie).expect(502);
+      await identify(ann.cookie).expect(429);
+
+      expect(await testApp.prisma.analysis.count()).toBe(0);
     });
   });
 

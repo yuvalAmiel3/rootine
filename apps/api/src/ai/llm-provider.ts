@@ -21,6 +21,8 @@ export interface StructuredRequest<T> {
 export interface LlmProvider {
   /** False when no API key is set: callers answer "not available" before spending a quota slot. */
   readonly isConfigured: boolean;
+  /** The model that answers, saved with each analysis so a result can be tied to what produced it. */
+  readonly modelName: string;
   generateStructured<T>(request: StructuredRequest<T>): Promise<T>;
 }
 

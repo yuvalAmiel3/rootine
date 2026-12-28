@@ -15,12 +15,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { IdentificationResult } from '@rootine/shared';
+import type { IdentifyResponse } from '@rootine/shared';
 import type { Response } from 'express';
 // Type-only: loads @types/multer, which declares the global Express.Multer.File used below.
 import type {} from 'multer';
 import { LlmOutputError, LlmTimeoutError, LlmUnavailableError } from '../../ai/llm-provider';
 import { AuthGuard, type AuthenticatedRequest } from '../../auth/auth.guard';
+import { AnalysisService } from './analysis.service';
 import { IdentificationQuotaService, QuotaExceededError, type QuotaScope } from './identification-quota.service';
 import { detectImageType } from './image-type';
 import { PlantIdentificationService } from './plant-identification.service';
@@ -42,11 +43,13 @@ export class PlantIdentificationController {
   constructor(
     private readonly identification: PlantIdentificationService,
     private readonly quota: IdentificationQuotaService,
+    private readonly analyses: AnalysisService,
   ) {}
 
   /**
-   * multipart/form-data with one image in the field "photo". Nothing is stored: the bytes go to the
-   * model and are dropped. Nothing is saved either: the client pre-fills a form the user confirms.
+   * multipart/form-data with one image in the field "photo". The photo is not stored: the bytes go to
+   * the model and are dropped. The answer is saved as an analysis with no photo yet (the client sends
+   * its `analysisId` when the plant is added) and the client pre-fills a form the user confirms.
    * multer keeps the file in memory and answers 413 above MAX_PHOTO_BYTES and 400 for a wrong field.
    */
   @Post()
@@ -56,7 +59,7 @@ export class PlantIdentificationController {
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
     @UploadedFile() photo: Express.Multer.File | undefined,
-  ): Promise<IdentificationResult> {
+  ): Promise<IdentifyResponse> {
     // Cheapest checks first; only a valid photo for an available service takes a quota slot.
     if (!this.identification.isAvailable) throw new ServiceUnavailableException(UNAVAILABLE);
     if (!photo) throw new BadRequestException('Attach a photo in the "photo" field.');
@@ -71,13 +74,19 @@ export class PlantIdentificationController {
       throw new HttpException({ statusCode: 429, error: 'Too Many Requests', message: QUOTA_MESSAGES[error.scope] }, 429);
     }
 
+    const startedAt = Date.now();
+    let result;
     try {
-      return await this.identification.identify({ mimeType, data: photo.buffer });
+      result = await this.identification.identify({ mimeType, data: photo.buffer });
     } catch (error) {
       if (error instanceof LlmTimeoutError) throw new GatewayTimeoutException('Identification took too long. Try again.');
       if (error instanceof LlmUnavailableError) throw new ServiceUnavailableException(UNAVAILABLE);
       if (error instanceof LlmOutputError) throw new BadGatewayException('Could not read the identification result. Try again.');
       throw error;
     }
+
+    // Best effort: a failed save never takes the answer away (it already used a quota slot).
+    const analysisId = await this.analyses.save(req.auth.user.id, result, Date.now() - startedAt);
+    return analysisId ? { ...result, analysisId } : result;
   }
 }

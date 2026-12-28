@@ -26,6 +26,10 @@ describe('GeminiProvider', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
+  it('says which model it uses, so an analysis can be saved with it', () => {
+    expect(providerReturning(answerWith('{}')).provider.modelName).toBe('test-model');
+  });
+
   it('sends the image then the prompt, asks for JSON in the schema, and returns the validated answer', async () => {
     const { provider, generateContent } = providerReturning(answerWith('{"ok":true}'));
 
