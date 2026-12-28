@@ -4,6 +4,7 @@ import { isRecordNotFound } from '../common/prisma-errors';
 import { PhotoAttachService } from '../photos/photo-attach.service';
 import { pendingKey } from '../photos/photo-storage';
 import { PrismaService } from '../prisma/prisma.service';
+import { AnalysisAttachService } from './identify/analysis-attach.service';
 import { LATEST_PHOTO, toPlantDto } from './plants.mapper';
 
 // Safety cap until the list is paginated (a person's collection is tens of plants, not thousands).
@@ -14,6 +15,7 @@ export class PlantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly photos: PhotoAttachService,
+    private readonly analyses: AnalysisAttachService,
   ) {}
 
   private readonly toDto = (plant: Parameters<typeof toPlantDto>[0]): Plant =>
@@ -52,9 +54,10 @@ export class PlantsService {
     const { photoUpload } = input;
     // The file is checked and copied first (storage is not part of the database transaction)...
     const photo = photoUpload ? await this.photos.prepare(userId, photoUpload) : null;
+    let plant;
     try {
       // ...then the plant, its first photo and the used-up upload are written together or not at all.
-      const plant = await this.prisma.$transaction(async (tx) => {
+      plant = await this.prisma.$transaction(async (tx) => {
         if (photoUpload) await this.photos.consume(tx, userId, photoUpload);
         return tx.plant.create({
           data: {
@@ -70,12 +73,15 @@ export class PlantsService {
         });
       });
       if (photoUpload) await this.photos.discard([pendingKey(userId, photoUpload)]);
-      return this.toDto(plant);
     } catch (error) {
       // Nothing was saved: remove the copy, so no file is left without a database row.
       if (photo) await this.photos.discard([photo.storageKey]);
       throw error;
     }
+    // The plant is saved now. The scan it came from is linked to its photo on a best-effort basis:
+    // attach never throws, so this can neither fail the add nor delete the saved photo above.
+    if (photo && input.analysis) await this.analyses.attach(userId, plant.id, photo.photoId, input.analysis);
+    return this.toDto(plant);
   }
 
   async update(userId: string, id: string, input: UpdatePlantInput): Promise<Plant> {

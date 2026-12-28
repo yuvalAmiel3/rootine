@@ -58,7 +58,19 @@ const plantFields = z.object({
   roomId: z.uuid().nullable().optional(),
 });
 
+// The analysis saved when the plant was scanned (the `analysisId` of POST /api/plants/identify) and the
+// candidate (0-2) the user confirmed, or null when they typed the species by hand. Nothing else about
+// the analysis is accepted: the candidates, model and prompt come from what the server saved.
+export const plantAnalysisInputSchema = z.object({
+  id: z.uuid(),
+  chosenIndex: z.int().min(0).max(2).nullable().default(null),
+});
+export type PlantAnalysisInput = z.infer<typeof plantAnalysisInputSchema>;
+
 export const createPlantSchema = plantFields.extend({
+  // Linked to the plant's first photo after the plant is saved. It never makes adding the plant fail:
+  // an unknown, someone else's or already used analysis is ignored. It needs `photoUpload` to link to.
+  analysis: plantAnalysisInputSchema.optional(),
   // The id from POST /api/photo-uploads, once the photo has been sent to storage. It becomes the
   // plant's first photo. Photos are not accepted as a URL: only uploads the API issued to this user.
   photoUpload: z.uuid().optional(),
