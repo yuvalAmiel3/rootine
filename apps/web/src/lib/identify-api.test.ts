@@ -22,6 +22,20 @@ describe('identifyPlant', () => {
     expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
   })
 
+  it('keeps the id of the saved analysis, and does not need one', async () => {
+    const analysisId = '0b4e7a52-6f0e-4c1a-9a53-2f4a1f6f2b11'
+    server.use(http.post('/api/plants/identify', () => HttpResponse.json({ ...answer, analysisId })))
+    await expect(identifyPlant(new Blob(['x']))).resolves.toEqual({ ...answer, analysisId })
+
+    server.use(http.post('/api/plants/identify', () => HttpResponse.json(answer)))
+    await expect(identifyPlant(new Blob(['x']))).resolves.not.toHaveProperty('analysisId')
+  })
+
+  it('fails loudly when the analysis id is not a uuid', async () => {
+    server.use(http.post('/api/plants/identify', () => HttpResponse.json({ ...answer, analysisId: 'nope' })))
+    await expect(identifyPlant(new Blob(['x']))).rejects.toThrow()
+  })
+
   it('fails loudly when the answer does not match the shared schema', async () => {
     server.use(http.post('/api/plants/identify', () => HttpResponse.json({ isPlant: 'maybe' })))
     await expect(identifyPlant(new Blob(['x']))).rejects.toThrow()

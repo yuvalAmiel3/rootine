@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { identificationResultSchema, type IdentificationResult, type PlantCondition } from '@rootine/shared';
 import { modelAnswerSchema } from './identification-condition';
@@ -16,6 +17,19 @@ function serviceAnswering(result: IdentificationResult, isConfigured = true) {
   const llm = { isConfigured, generateStructured } as unknown as LlmProvider;
   return { service: new PlantIdentificationService(llm), generateStructured };
 }
+
+// Every analysis is saved with IDENTIFY_PROMPT_VERSION, so results can be compared by the prompt that
+// made them. This ties the version to the text: change IDENTIFY_PROMPT and this fails until the
+// version is bumped here and in plant-identification.service.ts. Fixing a typo is a change too:
+// bump anyway, or say why not in the commit.
+describe('the identify prompt version', () => {
+  const PINNED = { version: 'identify-v2', sha256: 'f7b54afb9a37fecd5119b864a3640a726d1ac83f77a4dd7347e05a0d8636c2d2' };
+
+  it('goes with the text of the prompt', () => {
+    const sha256 = createHash('sha256').update(IDENTIFY_PROMPT).digest('hex');
+    expect({ version: IDENTIFY_PROMPT_VERSION, sha256 }).toEqual(PINNED);
+  });
+});
 
 describe('PlantIdentificationService', () => {
   it('asks the model with our prompt, the photo and the shared schema', async () => {

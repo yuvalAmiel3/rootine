@@ -23,6 +23,9 @@ export interface GeminiOptions {
  */
 export class GeminiProvider implements LlmProvider {
   readonly isConfigured = true;
+  get modelName(): string {
+    return this.options.model;
+  }
   private readonly logger = new Logger(GeminiProvider.name);
 
   constructor(

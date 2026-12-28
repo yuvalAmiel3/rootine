@@ -40,3 +40,8 @@ export const identificationResultSchema = z.object({
 });
 
 export type IdentificationResult = z.infer<typeof identificationResultSchema>;
+
+// What POST /api/plants/identify answers: the result, and the id of the analysis saved with it. The
+// id is sent back when the plant is added. It is missing when saving failed (the result still counts).
+export const identifyResponseSchema = identificationResultSchema.extend({ analysisId: z.uuid().optional() });
+export type IdentifyResponse = z.infer<typeof identifyResponseSchema>;
