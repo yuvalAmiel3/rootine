@@ -104,13 +104,16 @@ describe('WelcomeScreen: the timed sequence', () => {
       recovered: delayOf(screen.getByText('Recovered').closest('.welcome-pop')),
       heading: delayOf(screen.getByRole('heading', { level: 1 }).parentElement),
     };
-    expect(delays).toEqual({ card1: '0ms', heading: '400ms', yellow: '2100ms', card2: '2900ms', recovered: '3500ms' });
+    expect(delays).toEqual({ card1: '0ms', heading: '400ms', yellow: '2300ms', card2: '2900ms', recovered: '3500ms' });
 
-    // The scan runs once, from 500 ms for 1.6 s: it is over when "Yellow leaves" pops in.
+    // The scan runs once, from 500 ms for 1.6 s; the corners then fade for 200 ms; only then does
+    // "Yellow leaves" pop in.
     expect(welcomeCss).toMatch(/\.welcome-vf \.splash-scan \{[^}]*animation: welcome-scan 1\.6s ease-in-out 500ms 1 both;/);
-    expect(500 + 1600).toBeLessThanOrEqual(2100);
+    expect(welcomeCss).toMatch(/\.welcome-vf \.splash-corner \{[^}]*animation: welcome-corners 200ms ease-out 2100ms 1 both;/);
+    expect(500 + 1600).toBeLessThanOrEqual(2100); // the corners start when the band is done
+    expect(2100 + 200).toBeLessThanOrEqual(2300); // and are gone when the pill starts
     // Each pill pops after the card it sits on is in place; the second card comes after the first pill.
-    expect(2100).toBeLessThan(2900);
+    expect(2300).toBeLessThan(2900);
     expect(2900 + 600).toBeLessThanOrEqual(3500);
   });
 
@@ -118,6 +121,14 @@ describe('WelcomeScreen: the timed sequence', () => {
     expect(welcomeCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.welcome-rise,\s*\.welcome-pop \{\s*animation: none;/);
     // The band too: the welcome scan rule is more specific than the shared one, so it is switched off here as well.
     expect(welcomeCss).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.welcome-vf \.splash-scan \{\s*animation: none;\s*opacity: 0;/);
+  });
+
+  it('the viewfinder corners fade out after the scan, and are gone in the final state', () => {
+    // Normal style: no corners (the final state, as on the result photo); the animation shows them first.
+    expect(welcomeCss).toMatch(/\.welcome-vf \.splash-corner \{\s*opacity: 0;\s*animation: welcome-corners 200ms ease-out 2100ms 1 both;/);
+    expect(welcomeCss).toMatch(/@keyframes welcome-corners \{\s*from \{\s*opacity: 1;\s*\}\s*\}/);
+    // Reduced motion: no animation, so the corners stay at opacity 0.
+    expect(welcomeCss).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.welcome-vf \.splash-corner \{\s*animation: none;/);
   });
 
   it('every element is in its final state by default; the keyframes only say where it starts', () => {

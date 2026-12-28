@@ -295,7 +295,8 @@
    prefers-reduced-motion (animations off) the finished screen shows at once. Nothing is driven by
    timers in JS, so leaving the screen mid-way leaves nothing to clean up.
    0 ms the first card rises; 400 the heading; 500 the green band scans the first card once (1.6 s);
-   2100 "Yellow leaves" pops in; 2900 the second card rises; 3500 "Recovered" pops in. */
+   2100 the viewfinder corners fade out (200 ms, the scan is done); 2300 "Yellow leaves" pops in;
+   2900 the second card rises; 3500 "Recovered" pops in. */
 .welcome-rise {
   animation: welcome-rise 600ms ease-out var(--welcome-delay, 0ms) both;
 }
@@ -321,6 +322,18 @@
   right: -14px;
   animation: welcome-scan 1.6s ease-in-out 500ms 1 both;
 }
+/* The scan is done, so the frame goes, like the result photo that has no corners. Its normal style
+   is gone (opacity 0, the final state); the animation shows the corners until the band has passed,
+   then fades them out, so "Yellow leaves" never lands on a corner. */
+.welcome-vf .splash-corner {
+  opacity: 0;
+  animation: welcome-corners 200ms ease-out 2100ms 1 both;
+}
+@keyframes welcome-corners {
+  from {
+    opacity: 1;
+  }
+}
 @keyframes welcome-scan {
   0% {
     top: 0;
@@ -344,5 +357,9 @@
   .welcome-vf .splash-scan {
     animation: none;
     opacity: 0;
+  }
+  /* With no animation the corners stay at their normal style: none. */
+  .welcome-vf .splash-corner {
+    animation: none;
   }
 }

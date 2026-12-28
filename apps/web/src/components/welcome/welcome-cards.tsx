@@ -12,7 +12,8 @@ const pill = 'inline-flex h-7 items-center gap-1.5 rounded-2xl pr-3 pl-2 text-xs
 // are decorative (empty alt); the pills and the label say what they show, as real text.
 // First card: rises, the green band scans it once, then "Yellow leaves" pops in. Second card (lower
 // and to the right, with a border in the page color so it overlaps cleanly): rises with "3 weeks
-// later", then "Recovered" pops in. The timings are in index.css (.welcome-*) and set here as delays.
+// later", then "Recovered" pops in. The viewfinder corners fade out when the scan ends, before the
+// first pill pops in. The timings are in index.css (.welcome-*) and set here as delays.
 //
 // The area takes whatever height the screen has left (flex-1) between 152 px and 380 px, and the
 // cards are sized from it with container units (cqw, cqh), so they shrink to fit instead of the
@@ -40,7 +41,7 @@ export function WelcomeCards() {
         <div className="absolute inset-3.5">
           <Viewfinder className="welcome-vf vf-band [--vf-color:var(--on-photo)] [--vf-corner:1.625rem] [--vf-h:100%] [--vf-radius:0.75rem] [--vf-scan:var(--scan)] [--vf-w:100%] [--vf-weight:3px]" />
         </div>
-        <span className="welcome-pop absolute bottom-[1.125rem] left-3.5" style={delay(2100)}>
+        <span className="welcome-pop absolute bottom-[1.125rem] left-3.5" style={delay(2300)}>
           <span className={`${pill} bg-warn-soft text-warn-ink`}>
             <Eye className="size-[0.9375rem]" strokeWidth={2.4} aria-hidden="true" />
             Yellow leaves
