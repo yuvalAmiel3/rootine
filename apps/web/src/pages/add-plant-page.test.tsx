@@ -736,3 +736,220 @@ describe('AddPlantPage: "Which one is it?"', () => {
     expect(bodies[0]).toMatchObject({ speciesLabel: 'Dracaena' });
   });
 });
+
+describe('AddPlantPage: linking the scan to the plant (analysis)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ANALYSIS = '0b4e7a52-6f0e-4c1a-9a53-2f4a1f6f2b11';
+  const OTHER_ANALYSIS = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  const stubUrls = () => vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => {} }));
+  // Answers a scan with the id of the saved analysis (none when the id is left out: saving it failed).
+  const scanAnswer = (analysisId: string | undefined, ...candidates: Match[]) =>
+    server.use(
+      http.post('/api/plants/identify', () =>
+        HttpResponse.json({ isPlant: true, candidates, note: null, condition: healthyCondition, ...(analysisId && { analysisId }) }),
+      ),
+    );
+  async function scan(analysisId: string | undefined, ...candidates: Match[]) {
+    stubUrls();
+    scanAnswer(analysisId, ...candidates);
+    const user = userEvent.setup();
+    renderAdd();
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    return user;
+  }
+  const add = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+  };
+
+  it('sends the id and index 0 when the best match is added as it is', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss, pothos, fern);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Swiss cheese plant', analysis: { id: ANALYSIS, chosenIndex: 0 } });
+  });
+
+  it('sends the index of the match picked with "Not it?"', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss, pothos, fern);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await user.click(screen.getByRole('button', { name: 'Not it? See 2 other matches' }));
+    await user.click(within(screen.getByRole('group', { name: 'Other matches' })).getByRole('button', { name: /Boston fern/ }));
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Boston fern', analysis: { id: ANALYSIS, chosenIndex: 2 } });
+  });
+
+  it('sends the index of the match picked in "Which one is it?"', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const dragon: Match = { commonName: 'Madagascar dragon tree', scientificName: 'Dracaena marginata', confidence: 0.62 };
+    const corn: Match = { commonName: 'Corn plant', scientificName: 'Dracaena fragrans', confidence: 0.55 };
+    const user = await scan(ANALYSIS, dragon, corn);
+    await screen.findByRole('heading', { level: 1, name: 'Which one is it?' });
+
+    await user.click(screen.getByRole('radio', { name: /Corn plant/ }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { level: 1, name: 'Corn plant' });
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Corn plant', analysis: { id: ANALYSIS, chosenIndex: 1 } });
+  });
+
+  it('sends the id with chosenIndex null when the user typed the species instead of picking', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await user.click(screen.getByRole('button', { name: "Not it? I'll type it" }));
+    await user.type(await screen.findByLabelText('Species'), 'Monstera');
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Monstera', analysis: { id: ANALYSIS, chosenIndex: null } });
+  });
+
+  it('sends chosenIndex null when the typed species happens to be the name of a candidate', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await user.click(screen.getByRole('button', { name: "Not it? I'll type it" }));
+    await user.type(await screen.findByLabelText('Species'), 'Swiss cheese plant');
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ analysis: { id: ANALYSIS, chosenIndex: null } }); // typed, not picked
+  });
+
+  it('sends the id with chosenIndex null for a plant the model saw but could not name, when the user types it', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS); // no candidates
+    await screen.findByRole('dialog', { name: 'We can see a plant, but not which one' });
+
+    await user.click(screen.getByRole('button', { name: 'Type the species instead' }));
+    await user.type(await screen.findByLabelText('Species'), 'Some fern');
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Some fern', analysis: { id: ANALYSIS, chosenIndex: null } });
+  });
+
+  it('sends the id with chosenIndex null after "None of these" in "Which one is it?"', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const dragon: Match = { commonName: 'Madagascar dragon tree', scientificName: 'Dracaena marginata', confidence: 0.62 };
+    const corn: Match = { commonName: 'Corn plant', scientificName: 'Dracaena fragrans', confidence: 0.55 };
+    const user = await scan(ANALYSIS, dragon, corn);
+    await screen.findByRole('heading', { level: 1, name: 'Which one is it?' });
+
+    await user.click(screen.getByRole('button', { name: "None of these, I'll type it" }));
+    await user.type(await screen.findByLabelText('Species'), 'Ti plant');
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Ti plant', analysis: { id: ANALYSIS, chosenIndex: null } });
+  });
+
+  it('sends no analysis when the scan gave no id (saving it failed)', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(undefined, swiss, pothos);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await add(user);
+
+    expect(bodies[0]).not.toHaveProperty('analysis');
+    expect(bodies).toEqual([{ nickname: null, speciesLabel: 'Swiss cheese plant', roomId: null, photoUpload: UPLOAD_ID }]);
+  });
+
+  it('sends no analysis for a plant added by hand, with no scan', async () => {
+    const bodies = fakeCreatePlant();
+    const user = userEvent.setup();
+    renderAdd();
+
+    await fill(user, 'Fernie', 'Boston fern');
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+
+    expect(bodies[0]).not.toHaveProperty('analysis');
+  });
+
+  it('uses the id of the latest scan, and none when the latest scan has none (never the id of the first photo)', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+    await user.click(screen.getByRole('button', { name: "Not it? I'll type it" }));
+
+    // A second photo, whose analysis could not be saved.
+    scanAnswer(undefined, pothos);
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: 'Golden pothos' });
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ speciesLabel: 'Golden pothos' });
+    expect(bodies[0]).not.toHaveProperty('analysis');
+  });
+
+  it('uses the id of the second photo when it has one', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+    await user.click(screen.getByRole('button', { name: "Not it? I'll type it" }));
+
+    scanAnswer(OTHER_ANALYSIS, pothos);
+    await user.upload(await screen.findByLabelText('Photo to identify'), photoFile());
+    await screen.findByRole('heading', { level: 1, name: 'Golden pothos' });
+    await add(user);
+
+    expect(bodies[0]).toMatchObject({ analysis: { id: OTHER_ANALYSIS, chosenIndex: 0 } });
+  });
+
+  it('still sends the id when the photo is not saved (the server links only a saved photo and ignores it otherwise)', async () => {
+    const bodies = fakeCreatePlant();
+    fakePhotoUpload();
+    const user = await scan(ANALYSIS, swiss, pothos);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await user.click(screen.getByRole('button', { name: "Don't save the photo" }));
+    await add(user);
+
+    expect(bodies[0]).not.toHaveProperty('photoUpload');
+    expect(bodies[0]).toMatchObject({ analysis: { id: ANALYSIS, chosenIndex: 0 } });
+  });
+
+  it('keeps the same analysis on a retry after the add failed', async () => {
+    fakePhotoUpload();
+    const bodies: Record<string, unknown>[] = [];
+    let first = true;
+    server.use(
+      http.post('/api/plants', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        if (first) {
+          first = false;
+          return HttpResponse.json({ message: 'down' }, { status: 500 });
+        }
+        return HttpResponse.json({ plant: makePlant({ id: 'p-new' }) }, { status: 201 });
+      }),
+    );
+    const user = await scan(ANALYSIS, swiss, pothos);
+    await screen.findByRole('heading', { level: 1, name: 'Swiss cheese plant' });
+
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Could not add the plant. Please try again.');
+    await user.click(screen.getByRole('button', { name: 'Add to my plants' }));
+    await screen.findByText('Plant page');
+
+    expect(bodies.map((body) => body.analysis)).toEqual([
+      { id: ANALYSIS, chosenIndex: 0 },
+      { id: ANALYSIS, chosenIndex: 0 },
+    ]);
+  });
+});

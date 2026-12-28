@@ -275,7 +275,7 @@ describe('IdentifyFromPhoto', () => {
     const { onIdentified } = await choosePhoto(vi.fn(), onPhoto);
 
     await waitFor(() => expect(onIdentified).toHaveBeenCalled());
-    expect(onPhoto).toHaveBeenCalledExactlyOnceWith(shrunk);
+    expect(onPhoto).toHaveBeenCalledExactlyOnceWith(shrunk, undefined); // no analysis id: the answer had none
   });
 });
 
@@ -295,6 +295,36 @@ describe('IdentifyFromPhoto: the problem views', () => {
     expect(within(view).getByRole('button', { name: 'Choose from your photos' })).toBeVisible();
     expect(onIdentified).not.toHaveBeenCalled();
     expect(onPhoto).toHaveBeenCalledTimes(1); // the form may still save it with a typed plant
+  });
+
+  describe('the analysis the server saved for the scan', () => {
+    const id = '0b4e7a52-6f0e-4c1a-9a53-2f4a1f6f2b11';
+    const withCandidate = { isPlant: true, candidates: [{ commonName: 'Monstera', scientificName: null, confidence: 0.9 }], note: null, condition: healthyCondition };
+
+    it('is handed over with the photo, so the id can never belong to another photo', async () => {
+      answer({ ...withCandidate, analysisId: id });
+      const { onPhoto, onIdentified } = await choosePhoto();
+
+      await waitFor(() => expect(onIdentified).toHaveBeenCalledTimes(1));
+      expect(onPhoto).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), id);
+    });
+
+    it('is handed over for a plant it could not name, too (the user may type it)', async () => {
+      answer({ isPlant: true, candidates: [], note: 'Too blurry.', condition: unclearCondition, analysisId: id });
+      const { onPhoto, onIdentified } = await choosePhoto();
+
+      await screen.findByRole('dialog', { name: 'We can see a plant, but not which one' });
+      expect(onIdentified).not.toHaveBeenCalled();
+      expect(onPhoto).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), id);
+    });
+
+    it('is missing when the server could not save it', async () => {
+      answer(withCandidate);
+      const { onPhoto, onIdentified } = await choosePhoto();
+
+      await waitFor(() => expect(onIdentified).toHaveBeenCalledTimes(1));
+      expect(onPhoto.mock.calls[0]?.[1]).toBeUndefined();
+    });
   });
 
   it('a plant it could not name: the same layout with other words and a closer-photo hint', async () => {
