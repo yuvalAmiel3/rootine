@@ -618,8 +618,9 @@ describe('AddPlantPage: starting from the bottom nav and loading', () => {
   });
 });
 
-describe('Home "Scan a plant" button', () => {
+describe('Home "Scan a plant" button (empty state)', () => {
   it('opens the add form', async () => {
+    server.use(http.get('/api/plants', () => HttpResponse.json({ items: [] })));
     const user = userEvent.setup();
     renderWithClient(
       <Routes>

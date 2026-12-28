@@ -18,13 +18,14 @@ const shellHeader = () => screen.getByRole('main').previousElementSibling as HTM
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
 
 describe('App shell', () => {
-  it('shows the greeting header with the avatar, the bottom nav and the scan button above it on Home', async () => {
+  it('shows the greeting header with the avatar and the bottom nav, with its raised scan button, on Home', async () => {
     signedIn();
     renderWithClient(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open profile' })).toHaveTextContent('A');
-    expect(screen.getByRole('link', { name: 'Scan a plant' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Identify a plant from a photo' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument(); // only the empty state has it
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Ask' })).not.toHaveAttribute('aria-current');
     expect(nav()).toBeVisible();
@@ -77,7 +78,7 @@ describe('App shell', () => {
     expect(home.querySelector('svg')).not.toHaveClass('fill-current');
   });
 
-  it('goes between Home and Ask with the nav, marking the current tab; the scan button belongs to Home', async () => {
+  it('goes between Home and Ask with the nav, marking the current tab', async () => {
     signedIn();
     renderWithClient(<App />);
     const user = userEvent.setup();
@@ -86,21 +87,20 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Ask Rootine' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
-    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(await screen.findByRole('heading', { name: 'Your plants' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Scan a plant' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('the scan button opens Add plant and asks for the photo picker right away', async () => {
+  it('the round button opens Add plant and asks for the photo picker right away', async () => {
     signedIn();
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
     renderWithClient(<App />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('link', { name: 'Scan a plant' }));
+    await user.click(await screen.findByRole('link', { name: 'Identify a plant from a photo' }));
 
     expect(await screen.findByRole('heading', { name: 'Add a plant' })).toBeVisible();
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
@@ -108,7 +108,7 @@ describe('App shell', () => {
     click.mockRestore();
   });
 
-  it('the scan button opens the picker once under StrictMode, and again only for a new tap, not after going back', async () => {
+  it('the round button opens the picker once under StrictMode, and again only for a new tap, not after going back', async () => {
     signedIn();
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
     renderWithClient(
@@ -118,7 +118,7 @@ describe('App shell', () => {
     );
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('link', { name: 'Scan a plant' }));
+    await user.click(await screen.findByRole('link', { name: 'Identify a plant from a photo' }));
     await screen.findByRole('heading', { name: 'Add a plant' });
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
 
@@ -126,7 +126,7 @@ describe('App shell', () => {
     await screen.findByRole('heading', { name: 'Your plants' });
     expect(click).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('link', { name: 'Scan a plant' }));
+    await user.click(screen.getByRole('link', { name: 'Identify a plant from a photo' }));
     await screen.findByRole('heading', { name: 'Add a plant' });
     await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
     click.mockRestore();

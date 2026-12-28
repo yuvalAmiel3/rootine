@@ -72,11 +72,11 @@ describe('HomePage', () => {
     expect(monty).toHaveTextContent('Monstera · Living room');
   });
 
-  it('has the floating "Scan a plant" button, which asks for the photo picker', async () => {
+  it('has no extra scan button with plants: the raised button of the nav is the way to scan', async () => {
     renderWithClient(<HomePage />);
 
-    const scan = await screen.findByRole('link', { name: 'Scan a plant' });
-    expect(scan).toHaveAttribute('href', '/plants/new');
+    await screen.findByText('Monty');
+    expect(screen.queryByRole('link', { name: 'Scan a plant' })).not.toBeInTheDocument();
   });
 
   it('links each card to its plant', async () => {

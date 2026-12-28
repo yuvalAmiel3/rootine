@@ -81,7 +81,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 pb-20">
+    <div className="grid grid-cols-1 gap-5">
       <header className="flex items-end justify-between gap-3 pt-6">
         {/* min-w-0: lets the greeting truncate (one line) instead of pushing the avatar away. */}
         <div className="grid min-w-0 flex-1 gap-1">
@@ -123,7 +123,12 @@ export function HomePage() {
         </div>
       )}
 
-      {isEmpty && <EmptyPlants />}
+      {isEmpty && (
+        // The extra bottom room keeps the last step clear of the scan button.
+        <div className="pb-16">
+          <EmptyPlants />
+        </div>
+      )}
 
       {plants.isSuccess && plants.data.length === 0 && hasFilters && (
         <div className="grid justify-items-center gap-3 py-12 text-center">
@@ -152,7 +157,8 @@ export function HomePage() {
         </ul>
       )}
 
-      <ScanButton wide={isEmpty} />
+      {/* With plants, the raised scan button of the bottom nav is the way to scan. */}
+      {isEmpty && <ScanButton />}
     </div>
   );
 }

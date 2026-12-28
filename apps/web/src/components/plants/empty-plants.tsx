@@ -7,7 +7,7 @@ const STEPS = [
 ];
 
 // No plants yet: a dashed hatched box, then what happens next. The button that starts it is the
-// floating "Scan a plant" on Home.
+// "Scan a plant" button under it.
 export function EmptyPlants() {
   return (
     <div className="grid gap-6">
