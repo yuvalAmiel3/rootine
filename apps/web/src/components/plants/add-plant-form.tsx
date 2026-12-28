@@ -13,6 +13,7 @@ import { TextField } from '@/components/auth/text-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
+import { analysisToSend } from '@/lib/analysis-to-send';
 import { isUncertainMatch } from '@/lib/confidence';
 import { uploadPhoto } from '@/lib/photos-api';
 import { useCreatePlant } from '@/lib/plants';
@@ -57,7 +58,8 @@ export function AddPlantForm({
   const create = useCreatePlant();
   // The photo used for identification, saved with the plant unless the user takes it back. It is
   // uploaded when the form is sent, not before: nothing is stored for a plant that is never added.
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  // analysisId: the analysis the server saved for this photo's scan, sent with the plant to link them.
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string; analysisId?: string } | null>(null);
   // "Don't save the photo": the photo stays on screen (it is what was identified) but is not uploaded.
   const [keepPhoto, setKeepPhoto] = useState(true);
   // The answer of the identification, with the match that is chosen (null: the user has not picked
@@ -151,8 +153,15 @@ export function AddPlantForm({
       onSubmit={handleSubmit(async ({ roomId, ...values }) => {
         const photoUpload = await uploadChosenPhoto();
         if (photoUpload === null) return; // the message is shown; the plant is not added without the photo unasked
+        // The scan of this photo, if it was saved: see analysisToSend for what is sent.
+        const analysis = analysisToSend({
+          analysisId: photo?.analysisId,
+          candidates: identified?.candidates,
+          selected: identified?.selected,
+          label: values.speciesLabel,
+        });
         create.mutate(
-          { ...values, roomId: roomId || null, ...(photoUpload && { photoUpload }) },
+          { ...values, roomId: roomId || null, ...(photoUpload && { photoUpload }), ...(analysis && { analysis }) },
           {
             onSuccess: onCreated,
             // A refused upload (used, expired) cannot be retried: upload the photo again next time.
@@ -229,8 +238,8 @@ export function AddPlantForm({
                 setValue('speciesLabel', result.candidates[0]!.commonName, { shouldValidate: true });
               }
             }}
-            onPhoto={(blob) => {
-              setPhoto({ blob, url: URL.createObjectURL(blob) });
+            onPhoto={(blob, analysisId) => {
+              setPhoto({ blob, url: URL.createObjectURL(blob), analysisId });
               setKeepPhoto(true);
               setPhotoError(null);
             }}

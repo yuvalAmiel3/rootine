@@ -37,8 +37,12 @@ export function IdentifyFromPhoto({
 }: {
   /** The answer, when it has at least one candidate. */
   onIdentified: (result: IdentificationResult) => void;
-  /** The (shrunk) photo, once it has been identified, so the form can save it with the plant. */
-  onPhoto?: (photo: Blob) => void;
+  /**
+   * The (shrunk) photo, once it has been identified, so the form can save it with the plant, and the
+   * id of the analysis the server saved for that scan (missing if saving it failed). They come
+   * together so the id can never belong to another photo. Called even when there are no candidates.
+   */
+  onPhoto?: (photo: Blob, analysisId?: string) => void;
   autoStart?: boolean;
 }) {
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -80,7 +84,7 @@ export function IdentifyFromPhoto({
       setState({ status: 'working', preview });
       const result = await identifyPlant(photo, controller.signal);
       if (!controller.signal.aborted) {
-        onPhoto?.(photo);
+        onPhoto?.(photo, result.analysisId);
         if (result.candidates.length > 0) {
           setState({ status: 'idle' });
           onIdentified(result);
