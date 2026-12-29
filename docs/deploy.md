@@ -111,6 +111,23 @@ aws lambda invoke --function-name rootine-api --cli-binary-format raw-in-base64-
   --payload '{"job":"demo-reset"}' out.json
 ```
 
+## Purge of unlinked analyses
+
+A scan is saved when a photo is analysed and linked to the plant's photo only if the plant is added.
+A scan that never is gets deleted after 7 days (`analyses` rows with no photo; a linked analysis is
+never touched). On a server a daily `@Cron` does it. Lambda has no process to keep a timer in, so
+the same work is the job `analysis-purge` in `lambda.ts`; it needs a schedule like the demo reset
+has: an EventBridge Scheduler schedule (daily, for example 04:00 Europe/Berlin) that invokes
+`rootine-api` with the event `{"job":"analysis-purge"}`, using a role that may only invoke this function
+(the demo reset's role can be reused). The result, the number of rows deleted, is in the function's
+log as a `job-done` line. The nightly demo reset also clears the demo user's unlinked scans. To run it
+by hand:
+
+```
+aws lambda invoke --function-name rootine-api --cli-binary-format raw-in-base64-out \
+  --payload '{"job":"analysis-purge"}' out.json
+```
+
 ## Known weaknesses
 
 - **Orphaned photo files:** if the API dies between copying a photo to `photos/` and committing the
