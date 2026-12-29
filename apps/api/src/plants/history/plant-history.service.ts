@@ -49,7 +49,8 @@ export class PlantHistoryService {
       const scan = photo.analyses[0];
       return {
         photo: { id: photo.id, url: this.photos.urlFor(photo.storageKey), takenAt: photo.takenAt.toISOString() },
-        scan: scan && { analysisId: scan.id, status: scan.conditionStatus, symptoms: scan.symptoms, note: scan.conditionNote },
+        // Null, not undefined: JSON drops a missing key, and the client reads "scan: null" as "photo only".
+        scan: scan ? { analysisId: scan.id, status: scan.conditionStatus, symptoms: scan.symptoms, note: scan.conditionNote } : null,
       };
     });
     // The rules take the scans only; they sort by time themselves.

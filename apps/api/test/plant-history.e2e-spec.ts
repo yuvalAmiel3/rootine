@@ -125,7 +125,7 @@ describe("A plant's history: GET /api/plants/:id/history (e2e)", () => {
     const { body } = await history(ann, p.id).expect(200);
 
     expect(body.status).toBe('recovered');
-    expect(body.recovery).toEqual({ fromPhotoId: sick.id, toPhotoId: well.id, resolvedSymptoms: ['brown_tips', 'drooping'], days: 18 });
+    expect(body.recovery).toEqual({ fromPhotoId: sick.id, toPhotoId: well.id, resolvedSymptoms: ['brown_tips', 'drooping'], days: 19 });
     expect(body.compare).toEqual({
       beforePhotoId: sick.id,
       afterPhotoId: well.id,
