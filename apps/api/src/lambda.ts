@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { scheduledJobName } from './lambda-job';
 import { isOriginVerified } from './lambda-origin-secret';
 import { DemoResetService } from './plants/demo-reset.service';
+import { AnalysisPurgeService } from './plants/identify/analysis-purge.service';
 
 interface FunctionUrlEvent {
   headers?: Record<string, string | undefined>;
@@ -16,6 +17,7 @@ type ExpressHandler = (event: unknown, context: unknown) => Promise<unknown>;
 // Jobs started by EventBridge Scheduler (see scheduledJobName), by name.
 const JOBS: Record<string, (app: NestExpressApplication) => Promise<unknown>> = {
   'demo-reset': (app) => app.get(DemoResetService).reset(),
+  'analysis-purge': (app) => app.get(AnalysisPurgeService).run(),
 };
 
 interface Booted {

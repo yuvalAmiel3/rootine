@@ -44,7 +44,7 @@ describe('Nightly demo reset (e2e)', () => {
     (await testApp.prisma.plant.findMany({ where: { userId }, orderBy: { nickname: 'asc' } })).map((p) => p.nickname);
 
   it('does nothing when the demo account does not exist', async () => {
-    await expect(reset.reset()).resolves.toEqual({ plants: 0, rooms: 0, photos: 0 });
+    await expect(reset.reset()).resolves.toEqual({ plants: 0, rooms: 0, photos: 0, unlinkedAnalyses: 0 });
   });
 
   it('removes what visitors added (plants, rooms, photos and their files) and seeds the 6 plants and 3 rooms again', async () => {
@@ -60,7 +60,7 @@ describe('Nightly demo reset (e2e)', () => {
 
     const result = await reset.reset();
 
-    expect(result).toEqual({ plants: 7, rooms: 4, photos: 2 });
+    expect(result).toEqual({ plants: 7, rooms: 4, photos: 2, unlinkedAnalyses: 0 });
     expect(await demoPlants(demo.id)).toEqual(['Fig', 'Monty', 'Pepper', 'Pothos', 'Sansa', 'Zed']);
     expect((await testApp.prisma.room.findMany({ where: { userId: demo.id } })).map((r) => r.name).sort()).toEqual([
       'Bedroom',
@@ -93,6 +93,69 @@ describe('Nightly demo reset (e2e)', () => {
     expect(existsSync(path.join(photosDir, key))).toBe(true);
   });
 
+  const addAnalysis = async (userId: string, photoId: string | null, ageDays = 0) =>
+    (
+      await testApp.prisma.analysis.create({
+        data: {
+          userId,
+          photoId,
+          createdAt: new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000),
+          model: 'test-model',
+          promptVersion: 'identify-v2',
+          isPlant: true,
+          candidates: [{ commonName: 'Golden pothos', scientificName: 'Epipremnum aureum', confidence: 0.9 }],
+          topConfidence: 0.9,
+          conditionStatus: 'healthy',
+        },
+      })
+    ).id;
+
+  it("clears the demo user's scans that were never added, whatever their age, and says how many", async () => {
+    const demo = await upsertDemoUser(testApp.prisma);
+    await upsertDemoPlants(testApp.prisma, demo.id);
+    await addAnalysis(demo.id, null, 0); // today's scan: the reset still clears it
+    await addAnalysis(demo.id, null, 10);
+
+    const result = await reset.reset();
+
+    expect(result.unlinkedAnalyses).toBe(2);
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+  });
+
+  it("also leaves no linked analysis of the demo user behind (they go with their plants)", async () => {
+    const demo = await upsertDemoUser(testApp.prisma);
+    await upsertDemoPlants(testApp.prisma, demo.id);
+    const extra = await testApp.prisma.plant.create({ data: { userId: demo.id, nickname: 'Visitor plant', speciesLabel: 'Cactus' } });
+    const photo = await testApp.prisma.plantPhoto.create({
+      data: { plantId: extra.id, userId: demo.id, storageKey: `photos/${demo.id}/c.jpg`, source: 'identify' },
+    });
+    await addAnalysis(demo.id, photo.id);
+
+    const result = await reset.reset();
+
+    expect(result.unlinkedAnalyses).toBe(0); // linked ones are counted with their plants, not here
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+  });
+
+  it("never touches a real user's analyses, linked or not, new or old", async () => {
+    const demo = await upsertDemoUser(testApp.prisma);
+    await upsertDemoPlants(testApp.prisma, demo.id);
+    const plant = await testApp.prisma.plant.create({ data: { userId: ann.id, nickname: 'Monty', speciesLabel: 'Monstera' } });
+    const photo = await testApp.prisma.plantPhoto.create({
+      data: { plantId: plant.id, userId: ann.id, storageKey: `photos/${ann.id}/d.jpg`, source: 'identify' },
+    });
+    const linked = await addAnalysis(ann.id, photo.id, 20);
+    const recentUnlinked = await addAnalysis(ann.id, null, 0);
+    const oldUnlinked = await addAnalysis(ann.id, null, 30); // the nightly purge's job, not the reset's
+    await addAnalysis(demo.id, null);
+
+    await reset.reset();
+
+    expect((await testApp.prisma.analysis.findMany({ where: { userId: ann.id }, select: { id: true } })).map((a) => a.id).sort()).toEqual(
+      [linked, recentUnlinked, oldUnlinked].sort(),
+    );
+  });
+
   it('keeps the demo sessions, so a visitor who is still in the app stays logged in', async () => {
     const demo = await upsertDemoUser(testApp.prisma);
     await upsertDemoPlants(testApp.prisma, demo.id);
@@ -112,7 +175,7 @@ describe('Nightly demo reset (e2e)', () => {
     await reset.reset();
     const second = await reset.reset();
 
-    expect(second).toEqual({ plants: 6, rooms: 3, photos: 0 });
+    expect(second).toEqual({ plants: 6, rooms: 3, photos: 0, unlinkedAnalyses: 0 });
     expect(await demoPlants(demo.id)).toHaveLength(6);
   });
 });

@@ -8,6 +8,8 @@ export interface DemoResetResult {
   plants: number;
   rooms: number;
   photos: number;
+  /** Scans of the demo user that were never added as a plant. */
+  unlinkedAnalyses: number;
 }
 
 /**
@@ -27,24 +29,27 @@ export class DemoResetService {
 
   async reset(): Promise<DemoResetResult> {
     const demo = await this.prisma.user.findUnique({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
-    if (!demo) return { plants: 0, rooms: 0, photos: 0 }; // the demo account was never created: nothing to reset
+    if (!demo) return { plants: 0, rooms: 0, photos: 0, unlinkedAnalyses: 0 }; // the demo account was never created: nothing to reset
 
     // The photo rows go with their plants (cascade), so the file keys are read first.
     const photos = await this.prisma.plantPhoto.findMany({ where: { userId: demo.id }, select: { storageKey: true } });
 
     // Wipe and re-seed together: a failure halfway cannot leave the demo empty.
-    const { plants, rooms } = await this.prisma.$transaction(async (tx) => {
+    const { plants, rooms, unlinkedAnalyses } = await this.prisma.$transaction(async (tx) => {
       const plants = await tx.plant.deleteMany({ where: { userId: demo.id } });
       const rooms = await tx.room.deleteMany({ where: { userId: demo.id } });
+      // The analyses linked to a photo went with their plants (cascade); these have no photo, so
+      // nothing else would remove them before the 7-day purge.
+      const unlinked = await tx.analysis.deleteMany({ where: { userId: demo.id, photoId: null } });
       await seedDemoPlants(tx, demo.id);
-      return { plants: plants.count, rooms: rooms.count };
+      return { plants: plants.count, rooms: rooms.count, unlinkedAnalyses: unlinked.count };
     });
 
     // Only after the database is right; a failed delete is logged and leaves an unused file.
     await this.photos.discard(photos.map((photo) => photo.storageKey));
 
-    const result = { plants, rooms, photos: photos.length };
-    this.logger.log(`Demo reset: removed ${plants} plants, ${rooms} rooms, ${photos.length} photos; re-seeded.`);
+    const result = { plants, rooms, photos: photos.length, unlinkedAnalyses };
+    this.logger.log(`Demo reset: removed ${plants} plants, ${rooms} rooms, ${photos.length} photos, ${unlinkedAnalyses} unlinked analyses; re-seeded.`);
     return result;
   }
 }
