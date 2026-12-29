@@ -6,7 +6,7 @@ import { PhotoAttachService } from './photo-attach.service';
 import { pendingKey } from './photo-storage';
 import { toPlantPhotoDto } from './plant-photo.mapper';
 
-const NEWEST_FIRST = [{ takenAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] as const;
+export const NEWEST_FIRST = [{ takenAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] as const;
 
 /** The photos of one plant: a plant has many over time, the newest is the one shown. */
 @Injectable()
