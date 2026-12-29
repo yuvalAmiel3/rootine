@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { AddPlantPhotoInput, PlantPhoto } from '@rootine/shared';
 import { ENV, type Env } from '../config/env';
+import { AnalysisAttachService } from '../plants/identify/analysis-attach.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PhotoAttachService } from './photo-attach.service';
 import { pendingKey } from './photo-storage';
@@ -14,6 +15,7 @@ export class PlantPhotosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly attach: PhotoAttachService,
+    private readonly analyses: AnalysisAttachService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -36,19 +38,22 @@ export class PlantPhotosService {
     // Same steps as saving a plant with its first photo: check and copy the file, then write the
     // photo and the used-up upload together, and take the copy away again if that fails.
     const { photoId, storageKey } = await this.attach.prepare(userId, input.uploadId);
+    let photo;
     try {
-      const photo = await this.prisma.$transaction(async (tx) => {
+      photo = await this.prisma.$transaction(async (tx) => {
         await this.attach.consume(tx, userId, input.uploadId);
         return tx.plantPhoto.create({
           data: { id: photoId, plantId, userId, storageKey, source: input.source ?? 'identify' },
         });
       });
       await this.attach.discard([pendingKey(userId, input.uploadId)]);
-      return this.toDto(photo);
     } catch (error) {
       await this.attach.discard([storageKey]);
       throw error;
     }
+    // After the try: attachToPhoto never throws, and nothing it does may take the saved photo away.
+    if (input.analysis) await this.analyses.attachToPhoto(userId, photo.id, input.analysis.id);
+    return this.toDto(photo);
   }
 
   async remove(userId: string, plantId: string, photoId: string): Promise<void> {

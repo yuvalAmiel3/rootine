@@ -38,6 +38,23 @@ export class AnalysisAttachService {
   }
 
   /**
+   * After a new photo of an existing plant is saved: links the saved scan to that photo, so it shows in
+   * the plant's history. Same rules as `attach` (only the caller's own scan, only while it is free, one
+   * winner when two requests race), with two differences: a scan that found no plant is not linked (it
+   * says nothing about this plant), and the plant's species is never touched (no pick, no species row).
+   * Never throws: the photo is already saved, so a problem here is logged and the photo stays.
+   */
+  async attachToPhoto(userId: string, photoId: string, analysisId: string): Promise<void> {
+    try {
+      const scan = await this.prisma.analysis.findFirst({ where: { id: analysisId, userId, photoId: null }, select: { isPlant: true } });
+      if (!scan?.isPlant) return; // missing, someone else's, already used, or no plant in it
+      await linkAnalysis(this.prisma, { userId, analysisId, photoId, chosenIndex: null });
+    } catch (error) {
+      this.logger.error('Could not link the analysis to the new photo', error instanceof Error ? error.stack : String(error));
+    }
+  }
+
+  /**
    * The shared species row for a candidate, created if it is new. Null when the candidate has no
    * usable scientific name (nothing to key a row on). An existing row is never changed: names only,
    * the first spelling of the common name stays. Two requests creating the same species at once are

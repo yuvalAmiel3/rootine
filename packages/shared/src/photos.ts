@@ -28,9 +28,15 @@ export const plantPhotoSchema = z.object({
 export type PlantPhoto = z.infer<typeof plantPhotoSchema>;
 
 // POST /api/plants/:id/photos: attach an upload from POST /api/photo-uploads to this plant.
+// The scan of this photo (the `analysisId` of POST /api/plants/identify), linked to it after it is saved. Only
+// the id is accepted, and it never changes the plant's species; it is ignored when it is not the caller's, is
+// already used, or found no plant, and never makes adding the photo fail.
+export const photoAnalysisInputSchema = z.object({ id: z.uuid() });
+
 export const addPlantPhotoSchema = z.object({
   uploadId: z.uuid(),
   source: photoSourceSchema.default('identify'),
+  analysis: photoAnalysisInputSchema.optional(),
 });
 export type AddPlantPhotoInput = z.input<typeof addPlantPhotoSchema>;
 
