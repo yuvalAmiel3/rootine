@@ -64,15 +64,15 @@ describe('Nightly demo reset (e2e)', () => {
     const result = await reset.reset();
 
     expect(result).toEqual({ plants: 7, rooms: 4, photos: 2, unlinkedAnalyses: 0 });
-    expect(await demoPlants(demo.id)).toEqual(['Fig', 'Monty', 'Pepper', 'Pothos', 'Sansa', 'Zed']);
+    expect(await demoPlants(demo.id)).toEqual(['Fig', 'Goldie', 'Monty', 'Pepper', 'Sansa', 'Zed']);
     expect((await testApp.prisma.room.findMany({ where: { userId: demo.id } })).map((r) => r.name).sort()).toEqual([
       'Bedroom',
       'Kitchen',
       'Living room',
     ]);
-    // What visitors uploaded is gone; Monty's two history photos are seeded again (see the history test below).
+    // What visitors uploaded is gone; the five demo history photos are seeded again (see the history test below).
     expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id, storageKey: { not: { startsWith: 'demo-seed/' } } } })).toBe(0);
-    expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id } })).toBe(2);
+    expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id } })).toBe(5);
     expect(existsSync(path.join(photosDir, `photos/${demo.id}/a.jpg`))).toBe(false);
     expect(existsSync(path.join(photosDir, `photos/${demo.id}/b.jpg`))).toBe(false);
     // The seeded plants show their stock images again.
@@ -80,14 +80,20 @@ describe('Nightly demo reset (e2e)', () => {
     expect(seeded.photoUrl).toBe('/demo/monstera.jpg');
   });
 
-  describe("Monty's history", () => {
-    const seedKeys = ['demo-seed/monty-sick.webp', 'demo-seed/monty-healthy.webp'];
+  describe('the demo histories', () => {
+    const seedKeys = [
+      'demo-seed/monty-sick.webp',
+      'demo-seed/monty-healthy.webp',
+      'demo-seed/goldie-sick.webp',
+      'demo-seed/goldie-better.webp',
+      'demo-seed/goldie-healthy.webp',
+    ];
     // The images are static files of the web app. A stand-in file at the same key in photo storage shows whether
     // anything tried to delete them: the local storage would delete it.
     const standIns = () => seedKeys.map((key) => path.join(photosDir, key));
     const putStandIns = () => seedKeys.forEach(putFile);
-    const history = async (demoId: string) => {
-      const monty = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demoId, nickname: 'Monty' } });
+    const history = async (demoId: string, nickname = 'Monty') => {
+      const monty = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demoId, nickname } });
       return { monty, ...(await testApp.app.get(PlantHistoryService).get(demoId, monty.id)) };
     };
 
@@ -111,6 +117,22 @@ describe('Nightly demo reset (e2e)', () => {
       expect(ageDays(items[0]!.photo.takenAt)).toBeLessThan(0.1);
     });
 
+    it('seeds Goldie again too, and tells "Recovered" after 42 days, which reads as 6 weeks', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      await reset.reset();
+
+      const { items, status, recovery } = await history(demo.id, 'Goldie');
+      expect(items.map((i) => [i.photo.url, i.scan?.status])).toEqual([
+        ['/demo/goldie-healthy.webp', 'healthy'],
+        ['/demo/goldie-better.webp', 'symptom'],
+        ['/demo/goldie-sick.webp', 'symptom'],
+      ]);
+      expect(status).toBe('recovered');
+      expect(recovery).toMatchObject({ resolvedSymptoms: ['yellowing_lower_leaves'], days: 42 });
+    });
+
     it('keeps the images when a visitor deletes a history photo or the plant, and when the reset runs', async () => {
       const demo = await upsertDemoUser(testApp.prisma);
       await upsertDemoPlants(testApp.prisma, demo.id);
@@ -118,12 +140,12 @@ describe('Nightly demo reset (e2e)', () => {
       const { monty, items } = await history(demo.id);
 
       await testApp.app.get(PlantPhotosService).remove(demo.id, monty.id, items[0]!.photo.id); // one photo
-      expect(standIns().map(existsSync)).toEqual([true, true]);
+      expect(standIns().every(existsSync)).toBe(true);
       await testApp.app.get(PlantsService).remove(demo.id, monty.id); // the whole plant
-      expect(standIns().map(existsSync)).toEqual([true, true]);
+      expect(standIns().every(existsSync)).toBe(true);
       await reset.reset();
 
-      expect(standIns().map(existsSync)).toEqual([true, true]);
+      expect(standIns().every(existsSync)).toBe(true);
       expect((await history(demo.id)).items).toHaveLength(2); // and the story is back
     });
 
@@ -145,7 +167,7 @@ describe('Nightly demo reset (e2e)', () => {
       await reset.reset();
 
       expect(existsSync(path.join(photosDir, own))).toBe(false);
-      expect(standIns().map(existsSync)).toEqual([true, true]);
+      expect(standIns().every(existsSync)).toBe(true);
     });
   });
 

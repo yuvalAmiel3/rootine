@@ -36,9 +36,9 @@ describe('Demo plants seed (e2e)', () => {
         .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     ).toEqual([
       ['Fig', 'Fiddle-leaf fig', 'Living room'],
+      ['Goldie', 'Golden pothos', 'Kitchen'],
       ['Monty', 'Monstera', 'Living room'],
       ['Pepper', 'Peperomia', 'Kitchen'],
-      ['Pothos', 'Golden pothos', 'Kitchen'],
       ['Sansa', 'Snake plant', 'Bedroom'],
       ['Zed', 'ZZ plant', 'Bedroom'],
     ]);
@@ -75,10 +75,10 @@ describe('Demo plants seed (e2e)', () => {
     expect(monty.photoUrl).toBe('https://example.com/mine.jpg');
   });
 
-  describe("Monty's history", () => {
-    const history = (demoId: string) =>
+  describe('the demo histories', () => {
+    const history = (demoId: string, nickname = 'Monty') =>
       testApp.prisma.plantPhoto.findMany({
-        where: { userId: demoId },
+        where: { userId: demoId, plant: { nickname } },
         orderBy: { takenAt: 'asc' },
         include: { analyses: true, plant: { select: { nickname: true } } },
       });
@@ -100,14 +100,39 @@ describe('Demo plants seed (e2e)', () => {
       ]);
     });
 
-    it('is only given to Monty, and running it twice adds nothing', async () => {
+    it('gives Goldie three photos, 42 days plus an hour, 21 days and an hour old, scanned as a golden pothos', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      const now = new Date('2026-12-30T03:00:00.000Z');
+
+      await testApp.prisma.$transaction((tx) => seedDemoPlants(tx, demo.id, now));
+
+      const photos = await history(demo.id, 'Goldie');
+      expect(photos.map((p) => [p.storageKey, p.source, p.takenAt.toISOString()])).toEqual([
+        ['demo-seed/goldie-sick.webp', 'identify', '2026-11-18T02:00:00.000Z'],
+        ['demo-seed/goldie-better.webp', 'diary', '2026-12-09T03:00:00.000Z'],
+        ['demo-seed/goldie-healthy.webp', 'diary', '2026-12-30T02:00:00.000Z'],
+      ]);
+      expect(photos.map((p) => p.analyses.map((a) => [a.conditionStatus, a.symptoms]))).toEqual([
+        [['symptom', ['yellowing_lower_leaves']]],
+        [['symptom', ['yellowing_lower_leaves']]],
+        [['healthy', []]],
+      ]);
+      for (const photo of photos) {
+        expect(photo.analyses[0]!.candidates).toEqual([
+          { commonName: 'Golden pothos', scientificName: 'Epipremnum aureum', confidence: 0.95 },
+        ]);
+      }
+    });
+
+    it('is only given to Monty and Goldie, and running it twice adds nothing', async () => {
       const demo = await upsertDemoUser(testApp.prisma);
 
       await upsertDemoPlants(testApp.prisma, demo.id);
       await upsertDemoPlants(testApp.prisma, demo.id);
 
-      expect((await history(demo.id)).map((p) => p.plant.nickname)).toEqual(['Monty', 'Monty']);
-      expect(await testApp.prisma.analysis.count()).toBe(2);
+      const all = await testApp.prisma.plantPhoto.findMany({ where: { userId: demo.id }, include: { plant: true } });
+      expect(all.map((p) => p.plant.nickname).sort()).toEqual(['Goldie', 'Goldie', 'Goldie', 'Monty', 'Monty']);
+      expect(await testApp.prisma.analysis.count()).toBe(5);
     });
 
     it('is added to a Monty that already exists without photos (the production demo account)', async () => {
@@ -117,7 +142,7 @@ describe('Demo plants seed (e2e)', () => {
 
       await upsertDemoPlants(testApp.prisma, demo.id);
 
-      expect(await testApp.prisma.plantPhoto.count()).toBe(2);
+      expect(await testApp.prisma.plantPhoto.count()).toBe(5);
     });
 
     it('never adds to a Monty that already has photos', async () => {
@@ -129,7 +154,19 @@ describe('Demo plants seed (e2e)', () => {
 
       await upsertDemoPlants(testApp.prisma, demo.id);
 
-      expect(await testApp.prisma.plantPhoto.count()).toBe(1);
+      expect((await history(demo.id)).map((p) => p.storageKey)).toEqual(['photos/x/mine.jpg']);
+    });
+
+    it('never adds to a Goldie that already has photos', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      await testApp.prisma.plantPhoto.deleteMany({});
+      const goldie = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demo.id, nickname: 'Goldie' } });
+      await testApp.prisma.plantPhoto.create({ data: { plantId: goldie.id, userId: demo.id, storageKey: 'photos/x/mine.jpg', source: 'identify' } });
+
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      expect((await history(demo.id, 'Goldie')).map((p) => p.storageKey)).toEqual(['photos/x/mine.jpg']);
     });
   });
 
