@@ -43,7 +43,7 @@ function HistoryView({ plantId, plant, history, now }: { plantId: string; plant?
 
       {then ? (
         <div className="grid gap-1.5 pt-2">
-          <HistoryPair name={name} then={then} newest={newest} frame={replay.frame} ended={replay.ended} now={now} />
+          <HistoryPair name={name} photos={photos} then={then} newest={newest} frame={replay.frame} ended={replay.ended} now={now} />
           <div className="flex min-h-tap items-center justify-between gap-3">
             <span className="text-[0.8125rem] text-muted-foreground">Each photo read on its own.</span>
             {replay.available && (

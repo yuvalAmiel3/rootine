@@ -67,6 +67,8 @@ export function SinglePhoto({ name, photo, now }: { name: string; photo: History
 
 interface PairProps {
   name: string;
+  /** All of them: the right tile can show any. */
+  photos: HistoryPhoto[];
   then: HistoryPhoto;
   newest: HistoryPhoto;
   /** The photo the replay is on, or null when it is not playing. */
@@ -76,7 +78,7 @@ interface PairProps {
   now: Date;
 }
 
-export function HistoryPair({ name, then, newest, frame, ended, now }: PairProps) {
+export function HistoryPair({ name, photos, then, newest, frame, ended, now }: PairProps) {
   const id = useId();
   const [holding, setHolding] = useState(false);
   const playing = frame !== null;
@@ -85,14 +87,6 @@ export function HistoryPair({ name, then, newest, frame, ended, now }: PairProps
   const shown = frame ?? (before ? then : newest);
   const date = dateLabel(shown.takenAt, now);
   const chip = playing ? date : before ? `${date} · BEFORE` : `NOW · ${date}`;
-
-  // Every photo the right tile can show is stacked there, so changing between them only changes
-  // opacity: a short cross-fade, and nothing to load in the middle of a replay.
-  const [layers, setLayers] = useState<HistoryPhoto[]>([]);
-  const missing = [newest, then, shown].filter((photo) => !layers.some((layer) => layer.id === photo.id));
-  if (missing.length > 0) {
-    setLayers([...new Map([...layers, ...missing].map((photo) => [photo.id, photo])).values()]);
-  }
 
   const hold = (event: PointerEvent<HTMLDivElement>) => {
     if (playing || event.button > 0) return;
@@ -142,7 +136,8 @@ export function HistoryPair({ name, then, newest, frame, ended, now }: PairProps
         // pan-y: a swipe that starts here still scrolls the page.
         className="touch-pan-y outline-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        {layers.map((photo) => (
+        {/* All stacked, so changing photo only changes opacity: a short cross-fade. */}
+        {photos.map((photo) => (
           <img
             key={photo.id}
             src={photo.url}
