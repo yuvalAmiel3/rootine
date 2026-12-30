@@ -98,21 +98,21 @@ describe('durationLabel', () => {
 
 describe('statusCopy', () => {
   it('says nothing for a first photo', () => {
-    expect(statusCopy({ items: [], status: 'first_photo', recovery: null })).toBeNull();
+    expect(statusCopy({ items: [], status: 'first_photo', recovery: null }, 'Monty')).toBeNull();
   });
 
   it('tells a recovery with how long it took, and talks about the plant, not the leaves, in the ok tone', () => {
     const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['brown_tips', 'drooping'] as ('brown_tips' | 'drooping')[], days: 21 };
 
-    expect(statusCopy({ items: [], status: 'recovered', recovery })).toEqual({
+    expect(statusCopy({ items: [], status: 'recovered', recovery }, 'Monty')).toEqual({
       title: 'Recovered in 3 weeks',
-      detail: 'Looking healthy again.',
+      detail: "Monty's looking healthy again.",
       tone: 'ok',
     });
   });
 
   it('says steady in the ok tone, with no recovery story needed', () => {
-    expect(statusCopy({ items: [], status: 'steady', recovery: null })).toMatchObject({ title: 'Steady', tone: 'ok' });
+    expect(statusCopy({ items: [], status: 'steady', recovery: null }, 'Monty')).toMatchObject({ title: 'Steady', tone: 'ok' });
   });
 
   it('says "Needs a look" with what the newest photo with a problem showed, in the warn tone', () => {
@@ -122,7 +122,7 @@ describe('statusCopy', () => {
       { photo: photo('a', 9), scan: scanOf('symptom', ['brown_tips']) },
     ];
 
-    expect(statusCopy({ items, status: 'needs_a_look', recovery: null })).toEqual({
+    expect(statusCopy({ items, status: 'needs_a_look', recovery: null }, 'Monty')).toEqual({
       title: 'Needs a look',
       detail: 'Drooping leaves spotted',
       tone: 'warn',

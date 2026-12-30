@@ -93,7 +93,7 @@ export function PlantDetailPage() {
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
   const name = plantDisplayName(plant.data);
 
-  const condition = history.data ? statusCopy(history.data) : null;
+  const condition = history.data ? statusCopy(history.data, plantDisplayName(plant.data)) : null;
   // Tapping the card compares the two photos, when the rule says they can be compared.
   const pair = history.data ? comparePair(history.data) : null;
   const latest = history.data?.items[0];

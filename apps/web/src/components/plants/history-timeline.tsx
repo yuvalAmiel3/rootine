@@ -26,12 +26,12 @@ export function HistoryTimeline({
           <li
             key={entry.photo.id}
             data-tone={copy.tone}
-            className="group relative mt-8 ml-10 grid grid-cols-[4.75rem_1fr] items-start gap-x-3 rounded-[1.25rem] border border-border bg-card p-2.5 before:absolute before:top-3.5 before:-left-[33px] before:z-10 before:size-3.5 before:rounded-full before:shadow-[0_0_0_4px_var(--background)] data-[tone=ok]:before:bg-ok data-[tone=quiet]:before:bg-neutral data-[tone=warn]:before:bg-warn after:absolute after:-top-[33px] after:-bottom-px after:-left-[27px] after:w-0.5 after:bg-border first:after:top-5 last:after:bottom-auto last:after:h-[54px] only:after:hidden"
+            className="relative mt-8 ml-10 grid grid-cols-[4.75rem_1fr] items-start gap-x-3 rounded-[1.25rem] border border-border bg-card p-2.5 before:absolute before:top-3.5 before:-left-[33px] before:z-10 before:size-3.5 before:rounded-full before:shadow-[0_0_0_4px_var(--background)] data-[tone=ok]:before:bg-ok data-[tone=quiet]:before:bg-neutral data-[tone=warn]:before:bg-warn after:absolute after:-top-[33px] after:-bottom-px after:-left-[27px] after:w-0.5 after:bg-border first:after:top-5 last:after:bottom-auto last:after:h-[54px] only:after:hidden"
           >
             <img
               src={entry.photo.url}
               alt={`Photo from ${label.toLowerCase()}`}
-              className="row-span-2 h-23 w-19 rounded-[0.875rem] object-cover group-data-[tone=warn]:saturate-[0.6] group-data-[tone=warn]:sepia-[0.2]"
+              className="row-span-2 h-23 w-19 rounded-[0.875rem] object-cover"
             />
             <span className="absolute -top-5 left-0 font-mono text-[0.6875rem] font-semibold tracking-widest text-muted-foreground">
               {label}

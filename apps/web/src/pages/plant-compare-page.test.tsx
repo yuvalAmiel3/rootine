@@ -29,12 +29,12 @@ const renderCompare = () =>
   );
 
 describe('PlantComparePage', () => {
-  it('has the plant page\'s headline, with "Looking healthy again." under it', async () => {
+  it('has the plant page\'s headline, with "Monty\'s looking healthy again." under it', async () => {
     serve(recovered);
     renderCompare();
 
     expect(await screen.findByRole('heading', { name: 'Recovered in 3 weeks' })).toBeVisible();
-    expect(screen.getByText('Looking healthy again.')).toBeVisible();
+    expect(screen.getByText("Monty's looking healthy again.")).toBeVisible();
   });
 
   it('shows the pair the rule picked, the older photo on the left, with the labels', async () => {

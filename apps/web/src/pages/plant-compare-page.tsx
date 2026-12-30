@@ -24,8 +24,8 @@ export function PlantComparePage() {
   const [now] = useState(() => new Date());
 
   const pair = history.data ? comparePair(history.data) : null;
-  const headline = history.data ? statusCopy(history.data) : null;
   const name = plant.data ? plantDisplayName(plant.data) : '';
+  const headline = history.data ? statusCopy(history.data, name) : null;
   const notFound =
     history.error instanceof ApiError && (history.error.status === 404 || history.error.status === 400);
 

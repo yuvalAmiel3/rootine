@@ -340,7 +340,7 @@ describe('PlantDetailPage condition', () => {
 
     const card = await screen.findByRole('region', { name: 'Condition' });
     expect(within(card).getByText('Recovered in 3 weeks')).toBeVisible();
-    expect(within(card).getByText('Looking healthy again.')).toBeVisible();
+    expect(within(card).getByText("Monty's looking healthy again.")).toBeVisible();
     expect(card).not.toHaveTextContent(/gone|yellow/i); // about the plant, not the leaves
     expect(screen.getByRole('link', { name: 'Full history' })).toHaveAttribute('href', '/plants/p-monty/history');
   });
