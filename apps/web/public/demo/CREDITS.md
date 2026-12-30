@@ -18,3 +18,11 @@ resized to 800 px (a modified copy). Photos under CC BY-SA stay under that licen
 |---|---|---|
 | monty-sick.webp | Monty with yellow leaves, "3 weeks ago" in the demo | AI-generated image made for this project |
 | monty-healthy.webp | Monty healthy again, "today" in the demo | AI-generated image made for this project |
+
+## Goldie's history
+
+| File | What it is | Source |
+|---|---|---|
+| goldie-sick.webp | Goldie with yellow leaves, "6 weeks ago" in the demo | AI-generated image made for this project |
+| goldie-better.webp | Goldie recovering, "3 weeks ago" in the demo | AI-generated image made for this project |
+| goldie-healthy.webp | Goldie healthy again, "today" in the demo | AI-generated image made for this project |

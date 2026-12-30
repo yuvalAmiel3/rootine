@@ -7,27 +7,46 @@ const DEMO_ROOMS = ['Living room', 'Bedroom', 'Kitchen'] as const;
 // app, so photoUrl is just a path. Clients still cannot set photoUrl through the API.
 const HOUR = 60 * 60 * 1000;
 
-// Monty's story, so the demo can show "Recovered in 3 weeks": yellow leaves three weeks ago, healthy again now.
+// Demo stories, so History has something to show: Monty "Recovered in 3 weeks", Goldie "Recovered in 6 weeks".
 // The photos are static files in apps/web/public/demo (see CREDITS.md); the rows point at them with a
 // demo-seed/ key, which has no file in photo storage. Ages are from the moment of seeding, which is the nightly
-// reset, so the story always reads the same: 22 days between the two photos is "3 weeks", and the healthy
-// photo is always inside the 30 days that "Recovered" lasts.
-const MONTY_HISTORY = [
-  { file: 'monty-sick.webp', ageHours: 22 * 24, source: 'identify', conditionStatus: 'symptom', symptoms: ['yellowing_lower_leaves'] },
-  { file: 'monty-healthy.webp', ageHours: 1, source: 'diary', conditionStatus: 'healthy', symptoms: [] },
-] as const satisfies readonly {
-  file: string;
-  ageHours: number;
-  source: 'identify' | 'diary';
-  conditionStatus: 'healthy' | 'symptom';
-  symptoms: readonly 'yellowing_lower_leaves'[];
-}[];
+// reset, so a story always reads the same, and the healthy photo is always inside the 30 days that "Recovered"
+// lasts. The app counts whole days from the first sick photo to the healthy one an hour ago: 22 days minus an
+// hour is "3 weeks", and Goldie's extra hour makes exactly 42 days, "6 weeks" (a flat 42 would read "5 weeks").
+type DemoStory = {
+  /** What the scans "identified". */
+  candidate: { commonName: string; scientificName: string };
+  photos: readonly {
+    file: string;
+    ageHours: number;
+    source: 'identify' | 'diary';
+    conditionStatus: 'healthy' | 'symptom';
+    symptoms: readonly 'yellowing_lower_leaves'[];
+  }[];
+};
+
+const MONTY_STORY: DemoStory = {
+  candidate: { commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa' },
+  photos: [
+    { file: 'monty-sick.webp', ageHours: 22 * 24, source: 'identify', conditionStatus: 'symptom', symptoms: ['yellowing_lower_leaves'] },
+    { file: 'monty-healthy.webp', ageHours: 1, source: 'diary', conditionStatus: 'healthy', symptoms: [] },
+  ],
+};
+
+const GOLDIE_STORY: DemoStory = {
+  candidate: { commonName: 'Golden pothos', scientificName: 'Epipremnum aureum' },
+  photos: [
+    { file: 'goldie-sick.webp', ageHours: 42 * 24 + 1, source: 'identify', conditionStatus: 'symptom', symptoms: ['yellowing_lower_leaves'] },
+    { file: 'goldie-better.webp', ageHours: 21 * 24, source: 'diary', conditionStatus: 'symptom', symptoms: ['yellowing_lower_leaves'] },
+    { file: 'goldie-healthy.webp', ageHours: 1, source: 'diary', conditionStatus: 'healthy', symptoms: [] },
+  ],
+};
 
 const DEMO_PLANTS = [
-  { nickname: 'Monty', speciesLabel: 'Monstera', room: 'Living room', photo: '/demo/monstera.jpg', history: MONTY_HISTORY },
+  { nickname: 'Monty', speciesLabel: 'Monstera', room: 'Living room', photo: '/demo/monstera.jpg', story: MONTY_STORY },
   { nickname: 'Fig', speciesLabel: 'Fiddle-leaf fig', room: 'Living room', photo: '/demo/fiddle-leaf-fig.jpg' },
   { nickname: 'Sansa', speciesLabel: 'Snake plant', room: 'Bedroom', photo: '/demo/snake-plant.jpg' },
-  { nickname: 'Pothos', speciesLabel: 'Golden pothos', room: 'Kitchen', photo: '/demo/golden-pothos.jpg' },
+  { nickname: 'Goldie', speciesLabel: 'Golden pothos', room: 'Kitchen', photo: '/demo/golden-pothos.jpg', story: GOLDIE_STORY },
   { nickname: 'Pepper', speciesLabel: 'Peperomia', room: 'Kitchen', photo: '/demo/peperomia.jpg' },
   { nickname: 'Zed', speciesLabel: 'ZZ plant', room: 'Bedroom', photo: '/demo/zz-plant.jpg' },
 ] as const satisfies readonly {
@@ -35,7 +54,7 @@ const DEMO_PLANTS = [
   speciesLabel: string;
   room: (typeof DEMO_ROOMS)[number];
   photo: string;
-  history?: typeof MONTY_HISTORY;
+  story?: DemoStory;
 }[];
 
 /**
@@ -64,7 +83,7 @@ export async function seedDemoPlants(tx: Prisma.TransactionClient, userId: strin
 
   for (const demo of DEMO_PLANTS) {
     const { nickname, speciesLabel, room, photo } = demo;
-    const history = 'history' in demo ? demo.history : undefined;
+    const story = 'story' in demo ? demo.story : undefined;
     const exists = await tx.plant.findFirst({ where: { userId, nickname }, select: { id: true } });
     let plantId: string;
     if (!exists) {
@@ -85,8 +104,8 @@ export async function seedDemoPlants(tx: Prisma.TransactionClient, userId: strin
       });
     }
     // Only a plant with no photos gets its story: one that already has photos is never given more.
-    if (history && (await tx.plantPhoto.count({ where: { plantId } })) === 0) {
-      await seedHistory(tx, userId, plantId, history, now);
+    if (story && (await tx.plantPhoto.count({ where: { plantId } })) === 0) {
+      await seedHistory(tx, userId, plantId, story, now);
     }
   }
 }
@@ -95,10 +114,10 @@ async function seedHistory(
   tx: Prisma.TransactionClient,
   userId: string,
   plantId: string,
-  history: typeof MONTY_HISTORY,
+  story: DemoStory,
   now: Date,
 ): Promise<void> {
-  for (const entry of history) {
+  for (const entry of story.photos) {
     await tx.plantPhoto.create({
       data: {
         plantId,
@@ -113,7 +132,7 @@ async function seedHistory(
             model: 'demo-seed',
             promptVersion: 'demo-seed',
             isPlant: true,
-            candidates: [{ commonName: 'Swiss cheese plant', scientificName: 'Monstera deliciosa', confidence: 0.95 }],
+            candidates: [{ ...story.candidate, confidence: 0.95 }],
             topConfidence: 0.95,
             conditionStatus: entry.conditionStatus,
             symptoms: [...entry.symptoms],
