@@ -26,7 +26,7 @@ export const makePlant = (overrides: Partial<Plant> = {}): Plant => ({
   ...overrides,
 })
 
-// The same six plants and three rooms as the demo seed. Room ids are real uuids because the
+// Six plants and three rooms modelled on the demo seed. Room ids are real uuids because the
 // Home screen only trusts a ?room= value that looks like one.
 export const livingRoom = makeRoom({ id: '11111111-1111-4111-8111-111111111111', name: 'Living room', plantCount: 2 })
 export const bedroom = makeRoom({ id: '22222222-2222-4222-8222-222222222222', name: 'Bedroom', plantCount: 2 })
