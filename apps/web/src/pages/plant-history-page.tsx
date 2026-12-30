@@ -6,6 +6,7 @@ import { HistoryTimeline } from '@/components/plants/history-timeline';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
+import { comparePair } from '@/lib/compare-pair';
 import { historySummary } from '@/lib/history-copy';
 import { usePlant, usePlantHistory } from '@/lib/plants';
 
@@ -60,7 +61,18 @@ export function PlantHistoryPage() {
           ))}
         {history.data && (
           <>
-            <p className="text-sm text-muted-foreground">{historySummary(history.data)}</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">{historySummary(history.data)}</p>
+              {/* Only when the rule says two of the photos can be compared. */}
+              {comparePair(history.data) && (
+                <Link
+                  to={`/plants/${id}/compare`}
+                  className="inline-flex h-9 shrink-0 items-center rounded-full border border-border bg-card px-3.5 text-[0.8125rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  Compare
+                </Link>
+              )}
+            </div>
             {history.data.items.length === 0 ? (
               <p className="pt-6 text-sm text-muted-foreground">No photos of this plant yet.</p>
             ) : (
