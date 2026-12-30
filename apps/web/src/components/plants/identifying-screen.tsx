@@ -17,14 +17,14 @@ const reducedMotion = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function useCyclingLine() {
+function useCyclingLine(lines: readonly string[]) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
-    if (reducedMotion()) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % LINES.length), LINE_MS);
+    if (reducedMotion() || lines.length < 2) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % lines.length), LINE_MS);
     return () => clearInterval(timer);
-  }, []);
-  return LINES[index];
+  }, [lines]);
+  return lines[index];
 }
 
 // One warn dot and two ok dots, popping in one after the other (the delays are written out so
@@ -35,16 +35,22 @@ export function IdentifyingScreen({
   open,
   preview,
   onCancel,
+  title = 'Looking closely',
+  lines = LINES,
 }: {
   open: boolean;
   preview: string;
-  onCancel: () => void;
+  /** Leave it out once cancelling can no longer undo anything: then there is no Cancel button. */
+  onCancel?: () => void;
+  title?: string;
+  /** The changing lines under the title; none for a title that says it all. */
+  lines?: readonly string[];
 }) {
-  const line = useCyclingLine();
+  const line = useCyclingLine(lines);
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onCancel()}>
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onCancel?.()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Content className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-night outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
+        <DialogPrimitive.Content {...(line ? {} : { 'aria-describedby': undefined })} className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-night outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
           {/* The photo, as it is: decorative, since the heading says what is happening. */}
           <img
             src={preview}
@@ -58,14 +64,16 @@ export function IdentifyingScreen({
             className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-night/50 to-transparent"
           />
 
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Cancel"
-            className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-10 flex size-tap items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm outline-none transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <X aria-hidden="true" className="size-5" />
-          </button>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Cancel"
+              className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-10 flex size-tap items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm outline-none transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          )}
 
           {/* The frame covers the photo above the sheet: 28px at the sides, clear of the shade on top. */}
           <div className="relative flex-1">
@@ -84,14 +92,16 @@ export function IdentifyingScreen({
               ))}
             </div>
             <DialogPrimitive.Title className="text-[1.625rem] leading-tight font-extrabold tracking-tight">
-              Looking closely
+              {title}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Description
-              key={line}
-              className="text-base text-muted-foreground animate-in fade-in-0 motion-reduce:animate-none"
-            >
-              {line}
-            </DialogPrimitive.Description>
+            {line && (
+              <DialogPrimitive.Description
+                key={line}
+                className="text-base text-muted-foreground animate-in fade-in-0 motion-reduce:animate-none"
+              >
+                {line}
+              </DialogPrimitive.Description>
+            )}
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

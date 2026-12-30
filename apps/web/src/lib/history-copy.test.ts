@@ -37,8 +37,8 @@ describe('whenLabel', () => {
 });
 
 describe('entryCopy', () => {
-  it('calls a photo with no scan "Photo only", quietly', () => {
-    expect(entryCopy(null)).toEqual({ title: 'Photo only', detail: null, tone: 'quiet' });
+  it('calls a photo with no scan "Not read", quietly', () => {
+    expect(entryCopy(null)).toEqual({ title: 'Not read', detail: "We couldn't read this photo.", tone: 'quiet' });
   });
 
   it('says healthy in the ok tone', () => {

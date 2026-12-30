@@ -8,9 +8,10 @@ export interface HistoryPhoto {
   id: string;
   url: string;
   takenAt: string;
-  /** A photo with no scan counts as unclear: nothing was read from it. */
+  /** For picking replay frames: a photo with no scan counts as unclear. */
   status: HealthStatus;
-  tone: EntryTone;
+  /** "unread": no scan at all, which is not the same as a reading that could not tell. */
+  tone: EntryTone | 'unread';
   label: string;
 }
 
@@ -24,7 +25,7 @@ const shortSymptoms: Record<PlantSymptom, string> = {
 };
 
 function shortLabel(scan: HistoryEntry['scan']): string {
-  if (!scan) return 'Photo only';
+  if (!scan) return 'Not read';
   if (scan.status === 'healthy') return 'No problems';
   if (scan.status === 'unclear') return "Couldn't tell";
   const [first] = bySymptomPriority(scan.symptoms);
@@ -38,7 +39,7 @@ export function historyPhotos(items: readonly HistoryEntry[]): HistoryPhoto[] {
     url: photo.url,
     takenAt: photo.takenAt,
     status: scan?.status ?? 'unclear',
-    tone: entryCopy(scan).tone,
+    tone: scan ? entryCopy(scan).tone : 'unread',
     label: shortLabel(scan),
   }));
 }

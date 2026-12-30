@@ -1,11 +1,13 @@
 import { plantDisplayName, type Plant, type PlantHistoryResponse } from '@rootine/shared';
 import { RotateCcw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
 import { HistoryPair, SinglePhoto } from '@/components/plants/history-pair';
 import { HistoryTimeline } from '@/components/plants/history-timeline';
 import { PhotoRow } from '@/components/plants/photo-row';
+import { useTakePhoto } from '@/components/plants/take-photo';
+import { TakePhotoButton } from '@/components/plants/take-photo-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
@@ -13,6 +15,7 @@ import { statusCopy } from '@/lib/history-copy';
 import { defaultThenId, historyPhotos } from '@/lib/history-view';
 import { usePlant, usePlantHistory } from '@/lib/plants';
 import { useReplay } from '@/lib/use-replay';
+import { cn } from '@/lib/utils';
 
 const headline = 'text-4xl leading-none font-bold tracking-tight';
 const eyebrow = 'font-mono text-[0.6875rem] font-semibold tracking-widest text-muted-foreground uppercase';
@@ -20,7 +23,19 @@ const eyebrow = 'font-mono text-[0.6875rem] font-semibold tracking-widest text-m
 // The plant's photos over time (docs/mockups/history-prototype.html): then and now side by side, a
 // replay, every photo in a row and the timeline. Each reading is one photo's own scan: the model never
 // compared the photos, so nothing here says what changed between them.
-function HistoryView({ plantId, plant, history, now }: { plantId: string; plant?: Plant; history: PlantHistoryResponse; now: Date }) {
+function HistoryView({
+  plantId,
+  plant,
+  history,
+  now,
+  onTakePhoto,
+}: {
+  plantId: string;
+  plant?: Plant;
+  history: PlantHistoryResponse;
+  now: Date;
+  onTakePhoto: () => void;
+}) {
   const photos = historyPhotos(history.items);
   const name = plant ? plantDisplayName(plant) : 'Your plant';
   const newest = photos[photos.length - 1]!;
@@ -66,6 +81,9 @@ function HistoryView({ plantId, plant, history, now }: { plantId: string; plant?
           <section className="grid gap-0.5 rounded-[1.25rem] border border-border bg-card px-4 py-3.5">
             <p className="text-[0.9375rem] font-bold">Add a second photo in about a week.</p>
             <p className="text-[0.8125rem] text-muted-foreground">Then you'll see the two side by side.</p>
+            <div className="pt-2.5">
+              <TakePhotoButton onClick={onTakePhoto} />
+            </div>
           </section>
         </div>
       )}
@@ -114,6 +132,11 @@ export function PlantHistoryPage() {
 
   const notFound =
     history.error instanceof ApiError && (history.error.status === 404 || history.error.status === 400);
+  const takePhoto = useTakePhoto(id, history.data?.items[0]?.photo.url);
+  const arrived = (useLocation().state as { unread?: boolean } | null)?.unread;
+  const unread = takePhoto.unread ?? arrived;
+  // With one photo the button is in the card that asks for a second one.
+  const pinned = history.data !== undefined && history.data.items.length !== 1;
   // Before there is a history to say something about, the page is simply called "History".
   const plain = (children: ReactNode) => (
     <>
@@ -123,7 +146,12 @@ export function PlantHistoryPage() {
   );
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md px-screen pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <div
+      className={cn(
+        'mx-auto min-h-screen w-full max-w-md px-screen',
+        pinned ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(2rem+env(safe-area-inset-bottom))]',
+      )}
+    >
       <div className="flex items-center justify-between pt-[calc(env(safe-area-inset-top)+1rem)]">
         <BackButton className="border border-border bg-card" fallback={`/plants/${id}`} />
         <span className={eyebrow}>
@@ -133,6 +161,11 @@ export function PlantHistoryPage() {
       </div>
 
       <main className="grid grid-cols-1 gap-3 pt-4">
+        {unread && (
+          <p role="status" className="rounded-[1.25rem] border border-border bg-card px-4 py-3 text-sm">
+            We couldn't read this photo this time. It's saved.
+          </p>
+        )}
         {history.isPending &&
           plain(
             <div role="status" aria-label="Loading the history" className="grid animate-pulse gap-3 pt-3">
@@ -165,9 +198,17 @@ export function PlantHistoryPage() {
           (history.data.items.length === 0 ? (
             plain(<p className="pt-3 text-sm text-muted-foreground">No photos of this plant yet.</p>)
           ) : (
-            <HistoryView key={id} plantId={id} plant={plant.data} history={history.data} now={now} />
+            <HistoryView key={id} plantId={id} plant={plant.data} history={history.data} now={now} onTakePhoto={takePhoto.open} />
           ))}
       </main>
+      {pinned && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-60% to-transparent px-screen pt-8 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          <div className="pointer-events-auto mx-auto max-w-md">
+            <TakePhotoButton onClick={takePhoto.open} />
+          </div>
+        </div>
+      )}
+      {takePhoto.screens}
     </div>
   );
 }

@@ -25,9 +25,10 @@ export type EntryTone = 'ok' | 'warn' | 'quiet';
 //  - healthy: "No problems spotted" (ok)
 //  - symptom: the heading of the most urgent symptom, and the others by name (warn)
 //  - unclear: the photo did not show the leaves well enough (quiet)
-//  - no scan, or a scan that found no plant: "Photo only" (quiet)
+//  - no scan (never read, or no plant found in it): "Not read" (quiet). Not "couldn't tell": the AI
+//    never read this photo.
 export function entryCopy(scan: HistoryEntry['scan']): { title: string; detail: string | null; tone: EntryTone } {
-  if (!scan) return { title: 'Photo only', detail: null, tone: 'quiet' };
+  if (!scan) return { title: 'Not read', detail: "We couldn't read this photo.", tone: 'quiet' };
   if (scan.status === 'healthy') return { title: 'No problems spotted', detail: null, tone: 'ok' };
   if (scan.status === 'unclear') {
     return { title: "Couldn't see the leaves clearly", detail: null, tone: 'quiet' };
