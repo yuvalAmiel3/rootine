@@ -4,7 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { PhotosModule } from '../photos/photos.module';
 import { PlantHistoryController } from './history/plant-history.controller';
 import { PlantHistoryService } from './history/plant-history.service';
-import { AnalysisAttachService } from './identify/analysis-attach.service';
+import { AnalysisAttachModule } from './identify/analysis-attach.module';
 import { AnalysisPurgeService } from './identify/analysis-purge.service';
 import { AnalysisService } from './identify/analysis.service';
 import { IdentificationQuotaService } from './identify/identification-quota.service';
@@ -15,8 +15,8 @@ import { PlantsController } from './plants.controller';
 import { PlantsService } from './plants.service';
 
 @Module({
-  imports: [AuthModule, AiModule, PhotosModule],
+  imports: [AuthModule, AiModule, PhotosModule, AnalysisAttachModule],
   controllers: [PlantsController, PlantIdentificationController, PlantHistoryController],
-  providers: [PlantsService, PlantIdentificationService, AnalysisService, AnalysisAttachService, AnalysisPurgeService, IdentificationQuotaService, DemoResetService, PlantHistoryService],
+  providers: [PlantsService, PlantIdentificationService, AnalysisService, AnalysisPurgeService, IdentificationQuotaService, DemoResetService, PlantHistoryService],
 })
 export class PlantsModule {}
