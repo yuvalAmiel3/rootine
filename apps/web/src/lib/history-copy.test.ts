@@ -101,12 +101,12 @@ describe('statusCopy', () => {
     expect(statusCopy({ items: [], status: 'first_photo', recovery: null })).toBeNull();
   });
 
-  it('tells a recovery with what went away and how long it took, in the ok tone', () => {
+  it('tells a recovery with how long it took, and talks about the plant, not the leaves, in the ok tone', () => {
     const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['brown_tips', 'drooping'] as ('brown_tips' | 'drooping')[], days: 21 };
 
     expect(statusCopy({ items: [], status: 'recovered', recovery })).toEqual({
       title: 'Recovered in 3 weeks',
-      detail: 'Gone: Brown leaf tips, Drooping.',
+      detail: 'Looking healthy again.',
       tone: 'ok',
     });
   });
