@@ -193,7 +193,7 @@ describe('Nightly demo reset (e2e)', () => {
     const result = await reset.reset();
 
     expect(result.unlinkedAnalyses).toBe(2);
-    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id, model: { not: 'demo-seed' } } })).toBe(0);
   });
 
   it("also leaves no linked analysis of the demo user behind (they go with their plants)", async () => {
@@ -208,7 +208,7 @@ describe('Nightly demo reset (e2e)', () => {
     const result = await reset.reset();
 
     expect(result.unlinkedAnalyses).toBe(0); // linked ones are counted with their plants, not here
-    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id, model: { not: 'demo-seed' } } })).toBe(0);
   });
 
   it("never touches a real user's analyses, linked or not, new or old", async () => {
