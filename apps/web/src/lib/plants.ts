@@ -8,6 +8,7 @@ export const roomsKey = ['rooms'] as const
 
 export const plantListKey = (filters: api.PlantFilters) => [...plantsKey, 'list', filters] as const
 export const plantKey = (id: string) => [...plantsKey, 'detail', id] as const
+export const plantHistoryKey = (id: string) => [...plantsKey, 'history', id] as const
 
 // The plants matching the filters. While new filters load, the old list stays on screen
 // instead of flashing empty (typing in the search box would otherwise flicker).
@@ -21,6 +22,11 @@ export function usePlants(filters: api.PlantFilters = {}) {
 
 export function usePlant(id: string) {
   return useQuery({ queryKey: plantKey(id), queryFn: () => api.getPlant(id) })
+}
+
+// The plant's timeline and status. Under the ['plants'] root, so anything that refreshes plants refreshes this too.
+export function usePlantHistory(id: string) {
+  return useQuery({ queryKey: plantHistoryKey(id), queryFn: () => api.getPlantHistory(id) })
 }
 
 export function useRooms() {

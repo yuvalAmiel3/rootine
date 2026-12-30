@@ -31,6 +31,10 @@ export const handlers = [
     )
     return HttpResponse.json({ items })
   }),
+  // A plant with no photos yet: the timeline is empty and there is nothing to say about its condition.
+  http.get('/api/plants/:id/history', () =>
+    HttpResponse.json({ items: [], status: 'first_photo', recovery: null, compare: null }),
+  ),
   http.get('/api/plants/:id', ({ params }) => {
     const plant = samplePlants.find((p) => p.id === params.id)
     return plant
