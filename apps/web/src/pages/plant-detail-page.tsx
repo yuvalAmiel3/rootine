@@ -8,6 +8,8 @@ import { EditPlantSheet } from '@/components/plants/edit-plant-sheet';
 import { PlantMenu } from '@/components/plants/plant-menu';
 import { PlantHero } from '@/components/plants/plant-hero';
 import { PlantStatusCard } from '@/components/plants/plant-status-card';
+import { useTakePhoto } from '@/components/plants/take-photo';
+import { TakePhotoButton } from '@/components/plants/take-photo-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
@@ -48,6 +50,8 @@ export function PlantDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const viewingPhoto = (location.state as { photo?: boolean } | null)?.photo === true;
+
+  const takePhoto = useTakePhoto(id, history.data?.items[0]?.photo.url);
 
   if (plant.isPending) {
     return (
@@ -152,6 +156,8 @@ export function PlantDetailPage() {
       </div>
 
       {condition && <PlantStatusCard copy={condition} to={`/plants/${id}/history`} />}
+      <TakePhotoButton onClick={takePhoto.open} />
+      {takePhoto.screens}
       {history.data && history.data.items.length > 0 && (
         <Link
           to={`/plants/${id}/history`}
