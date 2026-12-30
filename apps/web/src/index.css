@@ -363,3 +363,58 @@
     animation: none;
   }
 }
+
+/* The History screen (components/plants/history-pair.tsx). The replay's white scan line, the pill
+   that pops as its reading changes, the slow small zoom when the replay ends on the newest photo,
+   and the short fade of the left photo. All off under prefers-reduced-motion. */
+.history-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--on-photo);
+  box-shadow: 0 0 12px var(--on-photo);
+  animation: history-scan 0.6s linear both;
+}
+@keyframes history-scan {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+.history-pop {
+  animation: history-pop 0.25s ease-out;
+}
+@keyframes history-pop {
+  40% {
+    transform: scale(1.08);
+  }
+}
+.history-zoom {
+  animation: history-zoom 6s ease-out both;
+}
+@keyframes history-zoom {
+  from {
+    transform: scale(1.06);
+  }
+}
+.history-fade {
+  animation: history-fade 0.35s ease;
+}
+@keyframes history-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-scan {
+    display: none;
+  }
+  .history-pop,
+  .history-zoom,
+  .history-fade {
+    animation: none;
+  }
+}

@@ -57,10 +57,10 @@ type HistoryView = Pick<PlantHistoryResponse, 'items' | 'status' | 'recovery'>;
 //  - recovered: how long it took, and that the plant looks healthy again (ok)
 //  - steady: no problem lately (ok)
 //  - needs a look: what the newest photo with a problem showed (warn)
-export function statusCopy(history: HistoryView): { title: string; detail: string; tone: 'ok' | 'warn' } | null {
+export function statusCopy(history: HistoryView, name: string): { title: string; detail: string; tone: 'ok' | 'warn' } | null {
   if (history.status === 'recovered' && history.recovery) {
     // About the plant, not the leaves: yellow leaves do not turn green again, the plant is just doing well.
-    return { title: `Recovered in ${durationLabel(history.recovery.days)}`, detail: 'Looking healthy again.', tone: 'ok' };
+    return { title: `Recovered in ${durationLabel(history.recovery.days)}`, detail: `${name}'s looking healthy again.`, tone: 'ok' };
   }
   if (history.status === 'steady') return { title: 'Steady', detail: 'No problems spotted lately.', tone: 'ok' };
   if (history.status === 'needs_a_look') {
@@ -68,25 +68,4 @@ export function statusCopy(history: HistoryView): { title: string; detail: strin
     return { title: 'Needs a look', detail: entryCopy(latestProblem?.scan ?? null).title, tone: 'warn' };
   }
   return null;
-}
-
-const statusWords = { first_photo: null, steady: 'Steady', needs_a_look: 'Needs a look', recovered: 'Recovered' } as const;
-
-// "3 photos over 3 weeks · Recovered", under the History heading.
-export function historySummary(history: HistoryView): string {
-  const { items } = history;
-  const photos = `${items.length} ${items.length === 1 ? 'photo' : 'photos'}`;
-  const times = items.map((item) => new Date(item.photo.takenAt).getTime());
-  const spanDays = items.length > 1 ? Math.floor((Math.max(...times) - Math.min(...times)) / DAY) : 0;
-  const span = spanDays >= 1 ? ` over ${durationLabel(spanDays)}` : '';
-  const status = statusWords[history.status];
-  return `${photos}${span}${status ? ` · ${status}` : ''}`;
-}
-
-// "3 weeks ago: Yellow leaves spotted", "Today: No problems spotted": one factual line about one photo of
-// the pair on the compare screen. It says what each photo's own scan found; nobody compared the photos, so
-// it never says what changed.
-export function compareLine(entry: HistoryEntry, now: Date): string {
-  const when = whenLabel(entry.photo.takenAt, now).toLowerCase();
-  return `${when.charAt(0).toUpperCase()}${when.slice(1)}: ${entryCopy(entry.scan).title}`;
 }

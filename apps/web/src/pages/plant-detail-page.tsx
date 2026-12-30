@@ -11,7 +11,6 @@ import { PlantStatusCard } from '@/components/plants/plant-status-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
-import { comparePair } from '@/lib/compare-pair';
 import { entryCopy, statusCopy, whenLabel } from '@/lib/history-copy';
 import { usePlant, usePlantHistory, useRooms } from '@/lib/plants';
 import { cn } from '@/lib/utils';
@@ -93,9 +92,7 @@ export function PlantDetailPage() {
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
   const name = plantDisplayName(plant.data);
 
-  const condition = history.data ? statusCopy(history.data) : null;
-  // Tapping the card compares the two photos, when the rule says they can be compared.
-  const pair = history.data ? comparePair(history.data) : null;
+  const condition = history.data ? statusCopy(history.data, plantDisplayName(plant.data)) : null;
   const latest = history.data?.items[0];
   const pill = latest ? entryCopy(latest.scan) : null;
 
@@ -154,7 +151,7 @@ export function PlantDetailPage() {
         )}
       </div>
 
-      {condition && <PlantStatusCard copy={condition} to={pair ? `/plants/${id}/compare` : undefined} />}
+      {condition && <PlantStatusCard copy={condition} to={`/plants/${id}/history`} />}
       {history.data && history.data.items.length > 0 && (
         <Link
           to={`/plants/${id}/history`}

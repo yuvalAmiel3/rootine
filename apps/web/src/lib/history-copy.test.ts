@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareLine, durationLabel, entryCopy, historySummary, statusCopy, whenLabel } from './history-copy';
+import { durationLabel, entryCopy, statusCopy, whenLabel } from './history-copy';
 
 const NOW = new Date('2026-12-30T12:00:00.000Z');
 const ago = (days: number, extraHours = 0) => new Date(NOW.getTime() - (days * 24 + extraHours) * 3600_000).toISOString();
@@ -98,21 +98,21 @@ describe('durationLabel', () => {
 
 describe('statusCopy', () => {
   it('says nothing for a first photo', () => {
-    expect(statusCopy({ items: [], status: 'first_photo', recovery: null })).toBeNull();
+    expect(statusCopy({ items: [], status: 'first_photo', recovery: null }, 'Monty')).toBeNull();
   });
 
   it('tells a recovery with how long it took, and talks about the plant, not the leaves, in the ok tone', () => {
     const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['brown_tips', 'drooping'] as ('brown_tips' | 'drooping')[], days: 21 };
 
-    expect(statusCopy({ items: [], status: 'recovered', recovery })).toEqual({
+    expect(statusCopy({ items: [], status: 'recovered', recovery }, 'Monty')).toEqual({
       title: 'Recovered in 3 weeks',
-      detail: 'Looking healthy again.',
+      detail: "Monty's looking healthy again.",
       tone: 'ok',
     });
   });
 
   it('says steady in the ok tone, with no recovery story needed', () => {
-    expect(statusCopy({ items: [], status: 'steady', recovery: null })).toMatchObject({ title: 'Steady', tone: 'ok' });
+    expect(statusCopy({ items: [], status: 'steady', recovery: null }, 'Monty')).toMatchObject({ title: 'Steady', tone: 'ok' });
   });
 
   it('says "Needs a look" with what the newest photo with a problem showed, in the warn tone', () => {
@@ -122,38 +122,10 @@ describe('statusCopy', () => {
       { photo: photo('a', 9), scan: scanOf('symptom', ['brown_tips']) },
     ];
 
-    expect(statusCopy({ items, status: 'needs_a_look', recovery: null })).toEqual({
+    expect(statusCopy({ items, status: 'needs_a_look', recovery: null }, 'Monty')).toEqual({
       title: 'Needs a look',
       detail: 'Drooping leaves spotted',
       tone: 'warn',
     });
-  });
-});
-
-describe('historySummary', () => {
-  it('counts the photos and the time they cover, then the status', () => {
-    const items = [0, 14, 21].map((d, i) => ({ photo: photo(`p${i}`, d), scan: null }));
-
-    expect(historySummary({ items, status: 'recovered', recovery: null })).toBe('3 photos over 3 weeks · Recovered');
-  });
-
-  it('has no "over" for one photo, or photos on the same day, and no status for a first photo', () => {
-    expect(historySummary({ items: [{ photo: photo('a', 0), scan: null }], status: 'first_photo', recovery: null })).toBe('1 photo');
-    const sameDay = [0, 0].map((d, i) => ({ photo: photo(`p${i}`, d), scan: null }));
-    expect(historySummary({ items: sameDay, status: 'steady', recovery: null })).toBe('2 photos · Steady');
-  });
-});
-
-describe('compareLine', () => {
-  it('says when the photo was taken and what its own scan found', () => {
-    expect(compareLine({ photo: photo('a', 22), scan: scanOf('symptom', ['drooping']) }, NOW)).toBe('3 weeks ago: Drooping leaves spotted');
-    expect(compareLine({ photo: photo('b', 0), scan: scanOf('healthy') }, NOW)).toBe('Today: No problems spotted');
-    expect(compareLine({ photo: photo('c', 1), scan: scanOf('unclear') }, NOW)).toBe("Yesterday: Couldn't see the leaves clearly");
-  });
-
-  it('never says anything changed or went away: nobody compared the photos', () => {
-    const lines = [scanOf('symptom', ['brown_tips']), scanOf('healthy')].map((scan) => compareLine({ photo: photo('x', 5), scan }, NOW));
-
-    for (const line of lines) expect(line).not.toMatch(/gone|better|worse|changed|green|new/i);
   });
 });
