@@ -3,9 +3,9 @@ import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { PlantPhoto } from './plant-photo';
 
-// The photo at the top of the plant page, 60% of the screen's height so a plant is not cropped at
-// the pot. With a photo, tapping it opens the whole picture full screen (see below); without
-// one it is the leaf tile and there is nothing to open.
+// The plant's latest photo on the plant page: a rounded card, 300px tall.
+// With a photo, tapping it opens the whole picture full screen (see below); without one it is the leaf
+// tile and there is nothing to open.
 //
 // The viewer is a modal dialog named "Photo of <name>". Whether it is open lives in the page's
 // history entry (the page passes open and onOpenChange): the back gesture or button closes it,
@@ -20,14 +20,14 @@ export function PlantHero({
   onOpenChange: (open: boolean) => void;
 }) {
   // bg-accent: the same soft green as the leaf tile on Home (it only shows when there is no photo).
-  const hero = <PlantPhoto plant={plant} className="h-[60svh] max-h-[40rem] min-h-72 w-full bg-accent" />;
+  const hero = <PlantPhoto plant={plant} className="h-75 w-full rounded-card bg-accent" />;
   if (!plant.photoUrl) return hero;
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Trigger
         aria-label="View photo full screen"
-        className="block w-full cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="block w-full cursor-zoom-in overflow-hidden rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {hero}
       </DialogPrimitive.Trigger>

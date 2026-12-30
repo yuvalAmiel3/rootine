@@ -47,22 +47,23 @@ const renderWithPhoto = (photoUrl: string | null = '/p.jpg') => {
 };
 const viewer = () => screen.queryByRole('dialog', { name: 'Photo of Monty' });
 
-describe('PlantDetailPage hero', () => {
-  it('is 60% of the screen tall, with the sheet overlapping its bottom edge with a rounded top', async () => {
+describe('PlantDetailPage photo card', () => {
+  it('is a rounded card 300px tall, and the name is above it', async () => {
     renderWithPhoto();
     const photo = await screen.findByRole('img', { name: 'Monty, Monstera' });
 
-    expect(photo).toHaveClass('h-[60svh]', 'w-full', 'object-cover');
-    expect(screen.getByRole('main')).toHaveClass('-mt-6', 'rounded-t-sheet');
+    expect(photo).toHaveClass('h-75', 'w-full', 'rounded-card', 'object-cover');
+    const name = screen.getByRole('heading', { name: 'Monty' });
+    expect(name.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('is as tall for a plant without a photo (the leaf tile), and has nothing to open', async () => {
+  it('is the leaf tile, the same size, for a plant without a photo, and has nothing to open', async () => {
     renderWithPhoto(null);
     await screen.findByRole('heading', { name: 'Monty' });
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View photo full screen' })).not.toBeInTheDocument();
-    expect(document.querySelector('.h-\\[60svh\\]')).toBeInTheDocument();
+    expect(document.querySelector('.h-75.rounded-card')).toBeInTheDocument();
   });
 });
 
@@ -310,5 +311,82 @@ describe('PlantDetailPage delete', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(/Home screen/)).toBeVisible();
+  });
+});
+
+const scan = (status: 'healthy' | 'symptom' | 'unclear', symptoms: ('yellowing_lower_leaves' | 'drooping')[] = []) => ({
+  analysisId: 'scan-1',
+  status,
+  symptoms,
+  note: null,
+});
+const takenNow = new Date().toISOString();
+const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 3600_000).toISOString();
+const serveHistory = (body: object) => server.use(http.get('/api/plants/:id/history', () => HttpResponse.json(body)));
+const noCompare = { compare: null };
+
+describe('PlantDetailPage condition', () => {
+  it('says "Recovered in 3 weeks" and what went away, and links to the full history', async () => {
+    serveHistory({
+      items: [
+        { photo: { id: 'b', url: '/b.jpg', takenAt: takenNow }, scan: scan('healthy') },
+        { photo: { id: 'a', url: '/a.jpg', takenAt: daysAgo(21) }, scan: scan('symptom', ['yellowing_lower_leaves']) },
+      ],
+      status: 'recovered',
+      recovery: { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['yellowing_lower_leaves'], days: 21 },
+      ...noCompare,
+    });
+    renderDetail('/plants/p-monty');
+
+    const card = await screen.findByRole('region', { name: 'Condition' });
+    expect(within(card).getByText('Recovered in 3 weeks')).toBeVisible();
+    expect(within(card).getByText('Gone: Yellowing lower leaves.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Full history' })).toHaveAttribute('href', '/plants/p-monty/history');
+  });
+
+  it('says "Needs a look" with what was spotted', async () => {
+    serveHistory({
+      items: [{ photo: { id: 'a', url: '/a.jpg', takenAt: takenNow }, scan: scan('symptom', ['drooping']) }],
+      status: 'needs_a_look',
+      recovery: null,
+      ...noCompare,
+    });
+    renderDetail('/plants/p-monty');
+
+    const card = await screen.findByRole('region', { name: 'Condition' });
+    expect(within(card).getByText('Needs a look')).toBeVisible();
+    expect(within(card).getByText('Drooping leaves spotted')).toBeVisible();
+  });
+
+  it('shows what the newest scan found on the photo, with how long ago', async () => {
+    serveHistory({ items: [{ photo: { id: 'a', url: '/a.jpg', takenAt: takenNow }, scan: scan('healthy') }], status: 'first_photo', recovery: null, ...noCompare });
+    renderDetail('/plants/p-monty');
+
+    expect(await screen.findByText('No problems spotted · today')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Condition' })).not.toBeInTheDocument(); // a first photo: nothing more to say
+  });
+
+  it('shows no pill for a photo with no scan, but still links to the history', async () => {
+    serveHistory({ items: [{ photo: { id: 'a', url: '/a.jpg', takenAt: takenNow }, scan: null }], status: 'first_photo', recovery: null, ...noCompare });
+    renderDetail('/plants/p-monty');
+
+    expect(await screen.findByRole('link', { name: 'Full history' })).toBeVisible();
+    expect(screen.queryByText(/ · today/)).not.toBeInTheDocument();
+  });
+
+  it('has no history link and no card for a plant with no photos', async () => {
+    renderDetail('/plants/p-monty');
+    await screen.findByRole('heading', { name: 'Monty' });
+
+    expect(screen.queryByRole('link', { name: 'Full history' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Condition' })).not.toBeInTheDocument();
+  });
+
+  it('still shows the plant when the history cannot be loaded', async () => {
+    server.use(http.get('/api/plants/:id/history', () => HttpResponse.json({ message: 'x' }, { status: 500 })));
+    renderDetail('/plants/p-monty');
+
+    expect(await screen.findByRole('heading', { name: 'Monty' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

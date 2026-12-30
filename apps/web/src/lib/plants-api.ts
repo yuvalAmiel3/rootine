@@ -1,4 +1,5 @@
 import {
+  plantHistoryResponseSchema,
   plantListResponseSchema,
   plantResponseSchema,
   roomListResponseSchema,
@@ -6,6 +7,7 @@ import {
   type CreatePlantInput,
   type CreateRoomInput,
   type Plant,
+  type PlantHistoryResponse,
   type Room,
   type UpdatePlantInput,
 } from '@rootine/shared'
@@ -65,4 +67,9 @@ export async function getRooms(): Promise<Room[]> {
 export async function createRoom(input: CreateRoomInput): Promise<Room> {
   const res = await request('/api/rooms', sendJson('POST', input))
   return (await readJson(res, roomResponseSchema)).room
+}
+
+// A plant's timeline and what the rules make of it (status, recovery, comparison). See GET /api/plants/:id/history.
+export async function getPlantHistory(id: string): Promise<PlantHistoryResponse> {
+  return readJson(await request(`/api/plants/${id}/history`), plantHistoryResponseSchema)
 }

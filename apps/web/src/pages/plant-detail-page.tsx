@@ -1,5 +1,5 @@
 import { plantDisplayName } from '@rootine/shared';
-import { MapPin } from 'lucide-react';
+import { ChevronRight, MapPin } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BackButton } from '@/components/layout/back-button';
@@ -7,46 +7,39 @@ import { DeletePlantDialog } from '@/components/plants/delete-plant-dialog';
 import { EditPlantSheet } from '@/components/plants/edit-plant-sheet';
 import { PlantMenu } from '@/components/plants/plant-menu';
 import { PlantHero } from '@/components/plants/plant-hero';
+import { PlantStatusCard } from '@/components/plants/plant-status-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
-import { usePlant, useRooms } from '@/lib/plants';
+import { entryCopy, statusCopy, whenLabel } from '@/lib/history-copy';
+import { usePlant, usePlantHistory, useRooms } from '@/lib/plants';
 import { cn } from '@/lib/utils';
 
-// No bottom nav here: the photo fills the top (60% of the screen), a back arrow floats on its left
-// and the "..." menu on its right, and the text sits on a rounded sheet over the photo's lower edge.
-function Frame({
-  hero,
-  action,
-  children,
-}: {
-  hero: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+// No bottom nav here: a back arrow on the left and the "..." menu on the right, then the name, the
+// photo card and what the history says (screen-13).
+function Frame({ action, children }: { action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md">
-      {/* The same centered column as Home; the photo spans that column's full width. */}
-      <div className="relative">
-        {hero}
-        <BackButton className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4" />
+    <div className="mx-auto min-h-screen w-full max-w-md px-screen pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between pt-[calc(env(safe-area-inset-top)+1rem)]">
+        <BackButton className="border border-border bg-card" />
         {action}
       </div>
-      {/* The text sits on a rounded panel that overlaps the bottom of the photo. */}
-      <main className="relative -mt-6 grid grid-cols-1 gap-6 rounded-t-sheet bg-background px-screen pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.18)]">
-        {children}
-      </main>
+      <main className="mt-4 grid grid-cols-1 gap-6">{children}</main>
     </div>
   );
 }
 
-// Same height as the photo, so the page does not jump when the plant has loaded.
-const emptyHero = <div className="h-[60svh] max-h-[40rem] min-h-72 w-full bg-muted" />;
+// Same height as the photo card, so the page does not jump when the plant has loaded.
+const emptyHero = <div className="h-75 w-full rounded-card bg-muted" />;
 
 export function PlantDetailPage() {
   const { id = '' } = useParams();
   const plant = usePlant(id);
   const rooms = useRooms();
+  // The condition is extra: the page works without it (and while it loads), so its failure is not shown.
+  const history = usePlantHistory(id);
+  // One moment for the "3 weeks ago" on the photo, fixed while the page is open.
+  const [now] = useState(() => new Date());
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // The full-screen photo is a history entry of its own (state.photo), so the back gesture or the
@@ -58,10 +51,11 @@ export function PlantDetailPage() {
 
   if (plant.isPending) {
     return (
-      <Frame hero={emptyHero}>
+      <Frame>
         <div role="status" aria-label="Loading the plant" className="grid animate-pulse gap-3">
           <div className="h-3 w-1/3 rounded bg-muted" />
           <div className="h-7 w-1/2 rounded bg-muted" />
+          {emptyHero}
         </div>
       </Frame>
     );
@@ -73,7 +67,7 @@ export function PlantDetailPage() {
     const notFound =
       plant.error instanceof ApiError && (plant.error.status === 404 || plant.error.status === 400);
     return (
-      <Frame hero={emptyHero}>
+      <Frame>
         {notFound ? (
           <div className="grid gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Plant not found</h1>
@@ -98,9 +92,43 @@ export function PlantDetailPage() {
   const roomName = rooms.data?.find((room) => room.id === plant.data.roomId)?.name;
   const name = plantDisplayName(plant.data);
 
+  const condition = history.data ? statusCopy(history.data) : null;
+  const latest = history.data?.items[0];
+  const pill = latest ? entryCopy(latest.scan) : null;
+
   return (
     <Frame
-      hero={
+      action={
+        <PlantMenu
+          onEdit={() => setEditing(true)}
+          onDelete={() => setConfirmingDelete(true)}
+        />
+      }
+    >
+      <div className="grid gap-2">
+        <h1 className="text-5xl leading-none font-bold tracking-tight [overflow-wrap:anywhere]">
+          <bdi>{name}</bdi>
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Without a nickname the species is the title, so it is not repeated under it. */}
+          {name !== plant.data.speciesLabel && (
+            <span className="text-[0.9375rem] text-muted-foreground [overflow-wrap:anywhere]">
+              <bdi>{plant.data.speciesLabel}</bdi>
+            </span>
+          )}
+          <p
+            className={cn(
+              'inline-flex h-7 w-fit max-w-full items-center gap-1 rounded-full border border-border px-2.5 font-mono text-[0.625rem] font-semibold tracking-widest uppercase [overflow-wrap:anywhere]',
+              plant.data.roomId ? 'bg-card text-foreground' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            <MapPin className="size-3 shrink-0" aria-hidden="true" />
+            {plant.data.roomId ? <bdi>{roomName ?? ''}</bdi> : 'No room'}
+          </p>
+        </div>
+      </div>
+
+      <div className="relative">
         <PlantHero
           plant={plant.data}
           open={viewingPhoto}
@@ -110,35 +138,29 @@ export function PlantDetailPage() {
               : navigate(-1))
           }
         />
-      }
-      action={
-        <PlantMenu
-          className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4"
-          onEdit={() => setEditing(true)}
-          onDelete={() => setConfirmingDelete(true)}
-        />
-      }
-    >
-      <div className="grid gap-2">
-        {/* Without a nickname the species is the title, so it is not repeated above it. */}
-        {name !== plant.data.speciesLabel && (
-          <span className="text-xs font-semibold uppercase tracking-widest text-primary [overflow-wrap:anywhere]">
-            <bdi>{plant.data.speciesLabel}</bdi>
+        {/* What the newest scan found, on the photo. Nothing for a photo with no scan. */}
+        {latest && pill && pill.tone !== 'quiet' && (
+          <span
+            className={cn(
+              'pointer-events-none absolute bottom-3.5 left-3.5 inline-flex h-7 items-center rounded-full px-3 text-xs font-bold',
+              pill.tone === 'ok' ? 'bg-ok-soft text-ok-ink' : 'bg-warn-soft text-warn-ink',
+            )}
+          >
+            {pill.title} · {whenLabel(latest.photo.takenAt, now).toLowerCase()}
           </span>
         )}
-        <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere]">
-          <bdi>{name}</bdi>
-        </h1>
-        <p
-          className={cn(
-            'mt-1 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold [overflow-wrap:anywhere]',
-            plant.data.roomId ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground',
-          )}
-        >
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          {plant.data.roomId ? <bdi>{roomName ?? ''}</bdi> : 'No room'}
-        </p>
       </div>
+
+      {condition && <PlantStatusCard copy={condition} />}
+      {history.data && history.data.items.length > 0 && (
+        <Link
+          to={`/plants/${id}/history`}
+          className="flex h-12.5 items-center justify-center gap-1.5 rounded-full border border-border bg-card text-[0.9375rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Full history
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
+      )}
 
       {rooms.data && (
         <EditPlantSheet
