@@ -11,7 +11,6 @@ const photo = (id: string, status: HistoryPhoto['status']): HistoryPhoto => ({
   tone: 'quiet',
   label: '',
 });
-// b changes nothing, so the replay skips it: a, c, d.
 const photos = [photo('a', 'symptom'), photo('b', 'symptom'), photo('c', 'healthy'), photo('d', 'healthy')];
 
 const after = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -26,12 +25,14 @@ describe('useReplay', () => {
     localStorage.clear();
   });
 
-  it('plays by itself the first time, one picked frame after another, then ends on the newest', () => {
+  it('plays by itself the first time, one frame after another, then ends on the newest', () => {
     const { result } = replayOf();
     expect(result.current.frame).toBeNull();
 
     after(AUTOPLAY_DELAY_MS);
     expect(result.current.frame?.id).toBe('a');
+    after(FRAME_MS);
+    expect(result.current.frame?.id).toBe('b');
     after(FRAME_MS);
     expect(result.current.frame?.id).toBe('c');
     after(FRAME_MS);
