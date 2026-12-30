@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DEMO_USER_EMAIL } from '../auth/demo';
+import { isDemoSeedKey } from '../photos/demo-seed';
 import { PhotoAttachService } from '../photos/photo-attach.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { seedDemoPlants } from './demo-plants';
@@ -7,6 +8,7 @@ import { seedDemoPlants } from './demo-plants';
 export interface DemoResetResult {
   plants: number;
   rooms: number;
+  /** Uploaded photos (files) removed; the demo history photos are static images and are not counted. */
   photos: number;
   /** Scans of the demo user that were never added as a plant. */
   unlinkedAnalyses: number;
@@ -32,7 +34,9 @@ export class DemoResetService {
     if (!demo) return { plants: 0, rooms: 0, photos: 0, unlinkedAnalyses: 0 }; // the demo account was never created: nothing to reset
 
     // The photo rows go with their plants (cascade), so the file keys are read first.
-    const photos = await this.prisma.plantPhoto.findMany({ where: { userId: demo.id }, select: { storageKey: true } });
+    const photos = (await this.prisma.plantPhoto.findMany({ where: { userId: demo.id }, select: { storageKey: true } })).filter(
+      (photo) => !isDemoSeedKey(photo.storageKey),
+    );
 
     // Wipe and re-seed together: a failure halfway cannot leave the demo empty.
     const { plants, rooms, unlinkedAnalyses } = await this.prisma.$transaction(async (tx) => {

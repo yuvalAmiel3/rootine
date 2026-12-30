@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client';
 import { detectImageType } from '../plants/identify/image-type';
 import { PrismaService } from '../prisma/prisma.service';
+import { demoSeedUrl, isDemoSeedKey } from './demo-seed';
 import { MAX_UPLOAD_BYTES, PHOTO_STORAGE, pendingKey, photoKey, type PhotoStorage } from './photo-storage';
 
 /**
@@ -29,6 +30,7 @@ export class PhotoAttachService {
 
   /** The address of a stored photo. Without storage no photo can exist, so this is only a fallback. */
   urlFor(storageKey: string): string {
+    if (isDemoSeedKey(storageKey)) return demoSeedUrl(storageKey); // a static image of the web app, not in storage
     return this.storage ? this.storage.urlFor(storageKey) : `/${storageKey}`;
   }
 
@@ -74,7 +76,10 @@ export class PhotoAttachService {
    * Deletes stored files. Never throws: the database is already right, and a leftover file only
    * costs space. Pending uploads also expire by themselves after a day; photos have no such backstop.
    */
-  async discard(keys: string[]): Promise<void> {
+  async discard(allKeys: string[]): Promise<void> {
+    // The demo history photos have no file here and are shared by every night's re-seed: never delete them,
+    // whatever asks (the nightly reset, a visitor deleting the photo or the plant).
+    const keys = allKeys.filter((key) => !isDemoSeedKey(key));
     if (!this.storage || keys.length === 0) return;
     try {
       await this.storage.remove(keys);

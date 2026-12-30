@@ -98,6 +98,33 @@ describe('PhotoAttachService', () => {
     });
   });
 
+  describe('the demo history photos (demo-seed/)', () => {
+    it('never asks storage to delete them, however they are mixed with real keys', async () => {
+      await service.discard(['demo-seed/monty-sick.webp', 'photos/u1/a.jpg', 'demo-seed/monty-healthy.webp']);
+
+      expect(storage.remove).toHaveBeenCalledTimes(1);
+      expect(storage.remove).toHaveBeenCalledWith(['photos/u1/a.jpg']);
+    });
+
+    it('does not call storage at all when only demo keys are given', async () => {
+      await service.discard(['demo-seed/monty-sick.webp']);
+
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('does not mistake a real key that merely contains the prefix for one', async () => {
+      await service.discard(['photos/u1/demo-seed/a.jpg']);
+
+      expect(storage.remove).toHaveBeenCalledWith(['photos/u1/demo-seed/a.jpg']);
+    });
+
+    it('serves them from the web app\'s /demo folder, not from storage', () => {
+      expect(service.urlFor('demo-seed/monty-sick.webp')).toBe('/demo/monty-sick.webp');
+      expect(new PhotoAttachService(prisma, null).urlFor('demo-seed/monty-sick.webp')).toBe('/demo/monty-sick.webp');
+      expect(storage.urlFor).not.toHaveBeenCalled();
+    });
+  });
+
   it('builds photo addresses from the storage', () => {
     expect(service.urlFor('photos/u1/a.jpg')).toBe('/x/photos/u1/a.jpg');
   });

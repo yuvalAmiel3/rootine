@@ -1,5 +1,5 @@
 import { upsertDemoUser } from '../src/auth/demo';
-import { upsertDemoPlants } from '../src/plants/demo-plants';
+import { seedDemoPlants, upsertDemoPlants } from '../src/plants/demo-plants';
 import { signUp } from './helpers/auth';
 import { createTestApp, type TestApp } from './helpers/test-app';
 
@@ -73,6 +73,64 @@ describe('Demo plants seed (e2e)', () => {
       where: { userId: demo.id, nickname: 'Monty' },
     });
     expect(monty.photoUrl).toBe('https://example.com/mine.jpg');
+  });
+
+  describe("Monty's history", () => {
+    const history = (demoId: string) =>
+      testApp.prisma.plantPhoto.findMany({
+        where: { userId: demoId },
+        orderBy: { takenAt: 'asc' },
+        include: { analyses: true, plant: { select: { nickname: true } } },
+      });
+
+    it('gives Monty a yellow-leaves photo 22 days old and a healthy one an hour old, with the scans they had', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      const now = new Date('2026-12-30T03:00:00.000Z');
+
+      await testApp.prisma.$transaction((tx) => seedDemoPlants(tx, demo.id, now));
+
+      const photos = await history(demo.id);
+      expect(photos.map((p) => [p.plant.nickname, p.storageKey, p.source, p.takenAt.toISOString()])).toEqual([
+        ['Monty', 'demo-seed/monty-sick.webp', 'identify', '2026-12-08T03:00:00.000Z'],
+        ['Monty', 'demo-seed/monty-healthy.webp', 'diary', '2026-12-30T02:00:00.000Z'],
+      ]);
+      expect(photos.map((p) => p.analyses.map((a) => [a.isPlant, a.conditionStatus, a.symptoms, a.chosenIndex]))).toEqual([
+        [[true, 'symptom', ['yellowing_lower_leaves'], null]],
+        [[true, 'healthy', [], null]],
+      ]);
+    });
+
+    it('is only given to Monty, and running it twice adds nothing', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      expect((await history(demo.id)).map((p) => p.plant.nickname)).toEqual(['Monty', 'Monty']);
+      expect(await testApp.prisma.analysis.count()).toBe(2);
+    });
+
+    it('is added to a Monty that already exists without photos (the production demo account)', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      await testApp.prisma.plantPhoto.deleteMany({});
+
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      expect(await testApp.prisma.plantPhoto.count()).toBe(2);
+    });
+
+    it('never adds to a Monty that already has photos', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      await testApp.prisma.plantPhoto.deleteMany({});
+      const monty = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demo.id, nickname: 'Monty' } });
+      await testApp.prisma.plantPhoto.create({ data: { plantId: monty.id, userId: demo.id, storageKey: 'photos/x/mine.jpg', source: 'identify' } });
+
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      expect(await testApp.prisma.plantPhoto.count()).toBe(1);
+    });
   });
 
   it('is idempotent: running it twice creates no duplicates', async () => {
