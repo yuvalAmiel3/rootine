@@ -1,13 +1,16 @@
 import {
   plantHistoryResponseSchema,
   plantListResponseSchema,
+  plantPhotoResponseSchema,
   plantResponseSchema,
   roomListResponseSchema,
   roomResponseSchema,
+  type AddPlantPhotoInput,
   type CreatePlantInput,
   type CreateRoomInput,
   type Plant,
   type PlantHistoryResponse,
+  type PlantPhoto,
   type Room,
   type UpdatePlantInput,
 } from '@rootine/shared'
@@ -72,4 +75,10 @@ export async function createRoom(input: CreateRoomInput): Promise<Room> {
 // A plant's timeline and what the rules make of it (status, recovery, comparison). See GET /api/plants/:id/history.
 export async function getPlantHistory(id: string): Promise<PlantHistoryResponse> {
   return readJson(await request(`/api/plants/${id}/history`), plantHistoryResponseSchema)
+}
+
+// Adds an uploaded photo (see uploadPhoto) to a plant. `analysis` links the scan of this photo to it.
+export async function addPlantPhoto(plantId: string, input: AddPlantPhotoInput): Promise<PlantPhoto> {
+  const res = await request(`/api/plants/${plantId}/photos`, sendJson('POST', input))
+  return (await readJson(res, plantPhotoResponseSchema)).photo
 }
