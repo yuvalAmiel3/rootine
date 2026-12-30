@@ -392,31 +392,17 @@ describe('PlantDetailPage condition', () => {
   });
 });
 
-describe('PlantDetailPage compare entry', () => {
-  const pairBody = (comparable: boolean) => ({
-    items: [
-      { photo: { id: 'b', url: '/b.jpg', takenAt: takenNow }, scan: scan('healthy') },
-      { photo: { id: 'a', url: '/a.jpg', takenAt: daysAgo(21) }, scan: scan('symptom', ['yellowing_lower_leaves']) },
-    ],
-    status: 'recovered',
-    recovery: { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['yellowing_lower_leaves'], days: 21 },
-    compare: { beforePhotoId: 'a', afterPhotoId: 'b', comparable, gone: [], still: [], new: [] },
-  });
-
-  it('makes the condition card a link to the comparison when the pair can be compared', async () => {
-    serveHistory(pairBody(true));
+describe('PlantDetailPage condition card', () => {
+  it('links to the history page', async () => {
+    serveHistory({
+      items: [{ photo: { id: 'a', url: '/a.jpg', takenAt: takenNow }, scan: scan('symptom', ['drooping']) }],
+      status: 'needs_a_look',
+      recovery: null,
+      ...noCompare,
+    });
     renderDetail('/plants/p-monty');
 
-    const link = await screen.findByRole('link', { name: /Recovered in 3 weeks.*Compare photos/ });
-    expect(link).toHaveAttribute('href', '/plants/p-monty/compare');
-  });
-
-  it('keeps the card plain, not tappable, when the pair cannot be compared', async () => {
-    serveHistory(pairBody(false));
-    renderDetail('/plants/p-monty');
-
-    const card = await screen.findByRole('region', { name: 'Condition' });
-    expect(within(card).getByText('Recovered in 3 weeks')).toBeVisible();
-    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: /Needs a look.*See the history/ });
+    expect(link).toHaveAttribute('href', '/plants/p-monty/history');
   });
 });

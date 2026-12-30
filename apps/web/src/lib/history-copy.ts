@@ -69,24 +69,3 @@ export function statusCopy(history: HistoryView, name: string): { title: string;
   }
   return null;
 }
-
-const statusWords = { first_photo: null, steady: 'Steady', needs_a_look: 'Needs a look', recovered: 'Recovered' } as const;
-
-// "3 photos over 3 weeks · Recovered", under the History heading.
-export function historySummary(history: HistoryView): string {
-  const { items } = history;
-  const photos = `${items.length} ${items.length === 1 ? 'photo' : 'photos'}`;
-  const times = items.map((item) => new Date(item.photo.takenAt).getTime());
-  const spanDays = items.length > 1 ? Math.floor((Math.max(...times) - Math.min(...times)) / DAY) : 0;
-  const span = spanDays >= 1 ? ` over ${durationLabel(spanDays)}` : '';
-  const status = statusWords[history.status];
-  return `${photos}${span}${status ? ` · ${status}` : ''}`;
-}
-
-// "3 weeks ago: Yellow leaves spotted", "Today: No problems spotted": one factual line about one photo of
-// the pair on the compare screen. It says what each photo's own scan found; nobody compared the photos, so
-// it never says what changed.
-export function compareLine(entry: HistoryEntry, now: Date): string {
-  const when = whenLabel(entry.photo.takenAt, now).toLowerCase();
-  return `${when.charAt(0).toUpperCase()}${when.slice(1)}: ${entryCopy(entry.scan).title}`;
-}
