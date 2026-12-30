@@ -26,7 +26,7 @@ describe('historyPhotos', () => {
       ['a', 'Pests', 'symptom', 'warn'],
       ['b', 'No problems', 'healthy', 'ok'],
       ['c', "Couldn't tell", 'unclear', 'quiet'],
-      ['d', 'Photo only', 'unclear', 'quiet'],
+      ['d', 'Not read', 'unclear', 'unread'],
     ]);
   });
 });

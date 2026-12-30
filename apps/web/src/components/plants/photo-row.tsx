@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { dateLabel, type HistoryPhoto } from '@/lib/history-view';
 import { cn } from '@/lib/utils';
 
-const dot = { ok: 'border-ok bg-ok', warn: 'border-warn bg-warn', quiet: 'border-dashed border-neutral bg-card' } as const;
+const dot = { ok: 'border-ok bg-ok', warn: 'border-warn bg-warn', quiet: 'border-dashed border-neutral bg-card', unread: 'border-neutral bg-neutral' } as const;
 
 interface Props {
   /** Oldest first. */

@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils';
 // The photos of the History screen: THEN and NOW side by side, or one big photo. Each shows its own
 // reading and nothing compares them. No filter on any photo, ever.
 
-const ring = { ok: 'border-ok', warn: 'border-warn', quiet: 'border-neutral' } as const;
-const dot = { ok: 'bg-ok', warn: 'bg-warn', quiet: 'border-[1.5px] border-dashed border-neutral' } as const;
+const ring = { ok: 'border-ok', warn: 'border-warn', quiet: 'border-neutral', unread: 'border-neutral' } as const;
+const dot = { ok: 'bg-ok', warn: 'bg-warn', quiet: 'border-[1.5px] border-dashed border-neutral', unread: 'bg-neutral' } as const;
 
 interface FrameProps extends ComponentProps<'div'> {
   photo: HistoryPhoto;

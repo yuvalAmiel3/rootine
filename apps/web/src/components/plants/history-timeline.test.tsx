@@ -54,11 +54,12 @@ describe('HistoryTimeline', () => {
     expect(screen.getByText('Also spotted: Brown leaf tips.')).toBeVisible();
   });
 
-  it('shows "Photo only" for a photo with no scan, and still shows the photo', () => {
+  it('shows "Not read" for a photo with no scan, and still shows the photo', () => {
     renderTimeline([entry('p4', 5)]);
 
     const li = items()[0]!;
-    expect(within(li).getByText('Photo only')).toBeVisible();
+    expect(within(li).getByText('Not read')).toBeVisible();
+    expect(within(li).getByText("We couldn't read this photo.")).toBeVisible();
     expect(within(li).getByRole('img', { name: 'Photo from 5 days ago' })).toBeVisible();
   });
 
