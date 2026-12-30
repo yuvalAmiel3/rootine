@@ -39,7 +39,8 @@ function Frame({ photo, chip, chipId, pillId, dark, popping, className, children
         {chip}
       </span>
       <span
-        key={photo.id}
+        // A new pill for a new photo, so the pop plays again. Prefixed: the THEN image is a sibling keyed by the id.
+        key={`pill-${photo.id}`}
         id={pillId}
         className={cn(
           'absolute bottom-2.5 left-2.5 inline-flex h-6.5 items-center gap-1.5 rounded-full bg-white/95 px-2.5 text-xs font-semibold',

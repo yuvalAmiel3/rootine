@@ -27,6 +27,14 @@ describe('HistoryPair', () => {
     expect(shownSrc()).toBe('/b.jpg');
   });
 
+  it('replaces the left photo when another one is picked', () => {
+    const { rerender } = renderPair();
+
+    rerender(<HistoryPair name="Monty" then={{ ...then, id: 'c', url: '/c.jpg' }} newest={newest} frame={null} ended={false} now={now} />);
+
+    expect(screen.getAllByRole('img', { name: /^Monty, / }).map((img) => img.getAttribute('src'))).toEqual(['/c.jpg']);
+  });
+
   it('shows the THEN photo while the newest is held, and goes back on release', () => {
     renderPair();
 
