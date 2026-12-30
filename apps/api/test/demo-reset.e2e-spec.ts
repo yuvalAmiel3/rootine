@@ -2,6 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { upsertDemoUser } from '../src/auth/demo';
+import { PlantPhotosService } from '../src/photos/plant-photos.service';
+import { PlantHistoryService } from '../src/plants/history/plant-history.service';
+import { PlantsService } from '../src/plants/plants.service';
 import { DemoResetService } from '../src/plants/demo-reset.service';
 import { upsertDemoPlants } from '../src/plants/demo-plants';
 import { signUp, type TestUser } from './helpers/auth';
@@ -67,12 +70,83 @@ describe('Nightly demo reset (e2e)', () => {
       'Kitchen',
       'Living room',
     ]);
-    expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id } })).toBe(0);
+    // What visitors uploaded is gone; Monty's two history photos are seeded again (see the history test below).
+    expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id, storageKey: { not: { startsWith: 'demo-seed/' } } } })).toBe(0);
+    expect(await testApp.prisma.plantPhoto.count({ where: { userId: demo.id } })).toBe(2);
     expect(existsSync(path.join(photosDir, `photos/${demo.id}/a.jpg`))).toBe(false);
     expect(existsSync(path.join(photosDir, `photos/${demo.id}/b.jpg`))).toBe(false);
     // The seeded plants show their stock images again.
     const seeded = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demo.id, nickname: 'Monty' } });
     expect(seeded.photoUrl).toBe('/demo/monstera.jpg');
+  });
+
+  describe("Monty's history", () => {
+    const seedKeys = ['demo-seed/monty-sick.webp', 'demo-seed/monty-healthy.webp'];
+    // The images are static files of the web app. A stand-in file at the same key in photo storage shows whether
+    // anything tried to delete them: the local storage would delete it.
+    const standIns = () => seedKeys.map((key) => path.join(photosDir, key));
+    const putStandIns = () => seedKeys.forEach(putFile);
+    const history = async (demoId: string) => {
+      const monty = await testApp.prisma.plant.findFirstOrThrow({ where: { userId: demoId, nickname: 'Monty' } });
+      return { monty, ...(await testApp.app.get(PlantHistoryService).get(demoId, monty.id)) };
+    };
+
+    it('is seeded again by every reset, relative to the time of the reset, and tells "Recovered in 3 weeks"', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      await testApp.prisma.plantPhoto.updateMany({ where: { userId: demo.id }, data: { takenAt: new Date('2020-01-01') } }); // stale dates
+
+      await reset.reset();
+
+      const { items, status, recovery } = await history(demo.id);
+      expect(items.map((i) => [i.photo.url, i.scan?.status])).toEqual([
+        ['/demo/monty-healthy.webp', 'healthy'],
+        ['/demo/monty-sick.webp', 'symptom'],
+      ]);
+      expect(items[1]!.scan?.symptoms).toEqual(['yellowing_lower_leaves']);
+      expect(status).toBe('recovered');
+      expect(recovery).toMatchObject({ resolvedSymptoms: ['yellowing_lower_leaves'], days: 21 });
+      const ageDays = (iso: string) => (Date.now() - new Date(iso).getTime()) / 86_400_000;
+      expect(ageDays(items[1]!.photo.takenAt)).toBeCloseTo(22, 1);
+      expect(ageDays(items[0]!.photo.takenAt)).toBeLessThan(0.1);
+    });
+
+    it('keeps the images when a visitor deletes a history photo or the plant, and when the reset runs', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      putStandIns();
+      const { monty, items } = await history(demo.id);
+
+      await testApp.app.get(PlantPhotosService).remove(demo.id, monty.id, items[0]!.photo.id); // one photo
+      expect(standIns().map(existsSync)).toEqual([true, true]);
+      await testApp.app.get(PlantsService).remove(demo.id, monty.id); // the whole plant
+      expect(standIns().map(existsSync)).toEqual([true, true]);
+      await reset.reset();
+
+      expect(standIns().map(existsSync)).toEqual([true, true]);
+      expect((await history(demo.id)).items).toHaveLength(2); // and the story is back
+    });
+
+    it('does not count the static images as removed photos', async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+
+      await expect(reset.reset()).resolves.toMatchObject({ photos: 0 });
+    });
+
+    it("leaves a visitor's own photo file deleted as before, next to the images", async () => {
+      const demo = await upsertDemoUser(testApp.prisma);
+      await upsertDemoPlants(testApp.prisma, demo.id);
+      putStandIns();
+      const { monty } = await history(demo.id);
+      const own = `photos/${demo.id}/own.jpg`;
+      await addPhoto(demo.id, monty.id, own);
+
+      await reset.reset();
+
+      expect(existsSync(path.join(photosDir, own))).toBe(false);
+      expect(standIns().map(existsSync)).toEqual([true, true]);
+    });
   });
 
   it("never touches a real user's rooms, plants, photos or files", async () => {
@@ -119,7 +193,7 @@ describe('Nightly demo reset (e2e)', () => {
     const result = await reset.reset();
 
     expect(result.unlinkedAnalyses).toBe(2);
-    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id, model: { not: 'demo-seed' } } })).toBe(0);
   });
 
   it("also leaves no linked analysis of the demo user behind (they go with their plants)", async () => {
@@ -134,7 +208,7 @@ describe('Nightly demo reset (e2e)', () => {
     const result = await reset.reset();
 
     expect(result.unlinkedAnalyses).toBe(0); // linked ones are counted with their plants, not here
-    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id } })).toBe(0);
+    expect(await testApp.prisma.analysis.count({ where: { userId: demo.id, model: { not: 'demo-seed' } } })).toBe(0);
   });
 
   it("never touches a real user's analyses, linked or not, new or old", async () => {

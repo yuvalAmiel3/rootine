@@ -54,13 +54,13 @@ export function durationLabel(days: number): string {
 type HistoryView = Pick<PlantHistoryResponse, 'items' | 'status' | 'recovery'>;
 
 // The card under the photo on the plant page. Nothing for a first photo: there is nothing to say yet.
-//  - recovered: what went away, and how long it took (ok)
+//  - recovered: how long it took, and that the plant looks healthy again (ok)
 //  - steady: no problem lately (ok)
 //  - needs a look: what the newest photo with a problem showed (warn)
 export function statusCopy(history: HistoryView): { title: string; detail: string; tone: 'ok' | 'warn' } | null {
   if (history.status === 'recovered' && history.recovery) {
-    const gone = history.recovery.resolvedSymptoms.map((s) => symptomLabels[s].name).join(', ');
-    return { title: `Recovered in ${durationLabel(history.recovery.days)}`, detail: `Gone: ${gone}.`, tone: 'ok' };
+    // About the plant, not the leaves: yellow leaves do not turn green again, the plant is just doing well.
+    return { title: `Recovered in ${durationLabel(history.recovery.days)}`, detail: 'Looking healthy again.', tone: 'ok' };
   }
   if (history.status === 'steady') return { title: 'Steady', detail: 'No problems spotted lately.', tone: 'ok' };
   if (history.status === 'needs_a_look') {
