@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel, entryCopy, historySummary, statusCopy, whenLabel } from './history-copy';
+import { compareLine, durationLabel, entryCopy, historySummary, statusCopy, whenLabel } from './history-copy';
 
 const NOW = new Date('2026-12-30T12:00:00.000Z');
 const ago = (days: number, extraHours = 0) => new Date(NOW.getTime() - (days * 24 + extraHours) * 3600_000).toISOString();
@@ -141,5 +141,19 @@ describe('historySummary', () => {
     expect(historySummary({ items: [{ photo: photo('a', 0), scan: null }], status: 'first_photo', recovery: null })).toBe('1 photo');
     const sameDay = [0, 0].map((d, i) => ({ photo: photo(`p${i}`, d), scan: null }));
     expect(historySummary({ items: sameDay, status: 'steady', recovery: null })).toBe('2 photos · Steady');
+  });
+});
+
+describe('compareLine', () => {
+  it('says when the photo was taken and what its own scan found', () => {
+    expect(compareLine({ photo: photo('a', 22), scan: scanOf('symptom', ['drooping']) }, NOW)).toBe('3 weeks ago: Drooping leaves spotted');
+    expect(compareLine({ photo: photo('b', 0), scan: scanOf('healthy') }, NOW)).toBe('Today: No problems spotted');
+    expect(compareLine({ photo: photo('c', 1), scan: scanOf('unclear') }, NOW)).toBe("Yesterday: Couldn't see the leaves clearly");
+  });
+
+  it('never says anything changed or went away: nobody compared the photos', () => {
+    const lines = [scanOf('symptom', ['brown_tips']), scanOf('healthy')].map((scan) => compareLine({ photo: photo('x', 5), scan }, NOW));
+
+    for (const line of lines) expect(line).not.toMatch(/gone|better|worse|changed|green|new/i);
   });
 });

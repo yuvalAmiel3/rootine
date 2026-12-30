@@ -6,6 +6,7 @@ import { AddPlantPage } from '@/pages/add-plant-page';
 import { CreditsPage } from '@/pages/credits-page';
 import { HomePage } from '@/pages/home-page';
 import { NotFoundPage } from '@/pages/not-found-page';
+import { PlantComparePage } from '@/pages/plant-compare-page';
 import { PlantDetailPage } from '@/pages/plant-detail-page';
 import { PlantHistoryPage } from '@/pages/plant-history-page';
 import { ProfilePage } from '@/pages/profile-page';
@@ -26,6 +27,7 @@ export function SignedInRoutes({ user }: { user: User }) {
       <Route path="plants/new" element={<AddPlantPage />} />
       <Route path="plants/:id" element={<PlantDetailPage />} />
       <Route path="plants/:id/history" element={<PlantHistoryPage />} />
+      <Route path="plants/:id/compare" element={<PlantComparePage />} />
       <Route element={<AppShell user={user} />}>
         <Route index element={<HomePage />} />
         <Route path="ask" element={<ComingSoonPage title="Ask Rootine" />} />

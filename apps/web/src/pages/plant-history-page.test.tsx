@@ -81,3 +81,26 @@ describe('PlantHistoryPage', () => {
     expect(await screen.findByText('1 photo')).toBeVisible();
   });
 });
+
+describe('PlantHistoryPage compare control', () => {
+  const body = (comparable: boolean) => ({
+    items: [entry('b', 0, healthy), entry('a', 22, yellow)],
+    status: 'recovered',
+    recovery: { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['yellowing_lower_leaves'], days: 21 },
+    compare: { beforePhotoId: 'a', afterPhotoId: 'b', comparable, gone: [], still: [], new: [] },
+  });
+
+  it('links to the comparison when the pair can be compared', async () => {
+    server.use(http.get('/api/plants/:id/history', () => HttpResponse.json(body(true))));
+    renderHistory();
+
+    expect(await screen.findByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/plants/p-monty/compare');
+  });
+
+  it('shows no Compare control when the pair cannot be compared, or there is no pair', async () => {
+    server.use(http.get('/api/plants/:id/history', () => HttpResponse.json(body(false))));
+    renderHistory();
+    await screen.findByText(/2 photos/);
+    expect(screen.queryByRole('link', { name: 'Compare' })).not.toBeInTheDocument();
+  });
+});
