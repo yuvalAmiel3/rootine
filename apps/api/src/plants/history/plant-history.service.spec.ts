@@ -64,4 +64,15 @@ describe('PlantHistoryService', () => {
     expect(query.where).toEqual({ plantId: 'p', userId: 'user-1' });
     expect(query.select.analyses.where).toEqual({ userId: 'user-1', isPlant: true });
   });
+
+  it('passes on when a too-early healthy photo can be confirmed', async () => {
+    const { service } = serviceWith({ id: 'p' }, [
+      { id: 'b', storageKey: 'k/b', takenAt: day(1), analyses: [{ id: 'sb', conditionStatus: 'healthy', symptoms: [], conditionNote: null }] },
+      { id: 'a', storageKey: 'k/a', takenAt: day(3), analyses: [{ id: 'sa', conditionStatus: 'symptom', symptoms: ['drooping'], conditionNote: null }] },
+    ]);
+
+    const result = await service.get('u', 'p', NOW);
+
+    expect(result).toMatchObject({ status: 'looking_better', recovery: null, confirmAfter: day(-4).toISOString() });
+  });
 });

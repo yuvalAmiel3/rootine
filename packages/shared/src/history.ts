@@ -40,6 +40,8 @@ export const plantHistoryResponseSchema = z.object({
   items: z.array(historyEntrySchema),
   status: plantStatusSchema,
   recovery: recoverySchema.nullable(),
+  // Only for looking_better: from then on a healthy photo counts as recovered.
+  confirmAfter: z.iso.datetime().optional(),
   compare: conditionComparisonSchema.nullable(),
 });
 export type PlantHistoryResponse = z.infer<typeof plantHistoryResponseSchema>;

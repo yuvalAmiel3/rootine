@@ -59,7 +59,7 @@ export class PlantHistoryService {
         ? [{ photoId: item.photo.id, takenAt: item.photo.takenAt, status: item.scan.status, symptoms: item.scan.symptoms }]
         : [],
     );
-    const { status, recovery } = evaluateRecovery(readings, now);
-    return { items, status, recovery, compare: compareReadings(readings) };
+    const { status, recovery, confirmAfter } = evaluateRecovery(readings, now);
+    return { items, status, recovery, confirmAfter, compare: compareReadings(readings) };
   }
 }
