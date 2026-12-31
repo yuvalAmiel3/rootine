@@ -59,12 +59,13 @@ export function entryCopy(scan: HistoryEntry['scan']): { title: string; detail: 
 }
 
 // A length of time in words, for "Recovered within 3 weeks" and "3 photos over 3 weeks": whole days up to two
-// weeks, whole weeks up to eight, then months (the same steps as whenLabel).
-export function durationLabel(days: number): string {
+// weeks, whole weeks up to eight, then months (the same steps as whenLabel). Weeks and months round down,
+// unless the caller says otherwise: after "within" they must round up to stay true.
+export function durationLabel(days: number, round: (n: number) => number = Math.floor): string {
   if (days < 1) return 'less than a day';
   if (days < 14) return `${days} ${days === 1 ? 'day' : 'days'}`;
-  if (days < 56) return `${Math.floor(days / 7)} weeks`;
-  const months = Math.floor(days / 30.4375);
+  if (days < 56) return `${round(days / 7)} weeks`;
+  const months = round(days / 30.4375);
   return `${months} ${months === 1 ? 'month' : 'months'}`;
 }
 
@@ -81,7 +82,7 @@ export function statusCopy(
 ): { title: string; detail: string; tone: 'ok' | 'warn'; watching?: true } | null {
   if (history.status === 'recovered' && history.recovery) {
     // About the plant, not the leaves: yellow leaves do not turn green again, the plant is just doing well.
-    return { title: `Recovered within ${durationLabel(history.recovery.days)}`, detail: `${name}'s looking healthy again.`, tone: 'ok' };
+    return { title: `Recovered within ${durationLabel(history.recovery.days, Math.ceil)}`, detail: `${name}'s looking healthy again.`, tone: 'ok' };
   }
   if (history.status === 'looking_better') {
     return { title: 'Looking better', detail: 'Take another photo in a few days to be sure.', tone: 'ok', watching: true };

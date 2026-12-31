@@ -158,3 +158,23 @@ describe('looking better', () => {
     );
   });
 });
+
+describe('"Recovered within" rounds up', () => {
+  const title = (days: number) => {
+    const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: [], days };
+    return statusCopy({ items: [], status: 'recovered', recovery }, 'Monty')?.title;
+  };
+
+  it.each([
+    [20, 'Recovered within 3 weeks'],
+    [21, 'Recovered within 3 weeks'],
+    [22, 'Recovered within 4 weeks'],
+    [70, 'Recovered within 3 months'],
+  ])('%i days: %s', (days, expected) => {
+    expect(title(days)).toBe(expected);
+  });
+
+  it('leaves the other durations rounding down', () => {
+    expect(durationLabel(20)).toBe('2 weeks');
+  });
+});
