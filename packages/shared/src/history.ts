@@ -4,7 +4,7 @@ import { healthStatusSchema, plantSymptomSchema } from './identify.js';
 // GET /api/plants/:id/history: every photo of the plant, newest first, with what its scan said, and
 // what the rules make of them. Status, recovery and compare are computed on every read, never stored.
 
-export const plantStatusSchema = z.enum(['first_photo', 'steady', 'needs_a_look', 'recovered']);
+export const plantStatusSchema = z.enum(['first_photo', 'steady', 'needs_a_look', 'recovered', 'looking_better']);
 
 export const recoverySchema = z.object({
   fromPhotoId: z.string(),
