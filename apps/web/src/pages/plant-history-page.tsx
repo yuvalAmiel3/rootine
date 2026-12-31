@@ -11,7 +11,7 @@ import { TakePhotoButton } from '@/components/plants/take-photo-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
-import { statusCopy } from '@/lib/history-copy';
+import { confirmCopy, statusCopy } from '@/lib/history-copy';
 import { defaultThenId, historyPhotos } from '@/lib/history-view';
 import { usePlant, usePlantHistory } from '@/lib/plants';
 import { useReplay } from '@/lib/use-replay';
@@ -86,6 +86,12 @@ function HistoryView({
             </div>
           </section>
         </div>
+      )}
+
+      {history.status === 'looking_better' && history.confirmAfter && (
+        <p className="rounded-[1.25rem] border border-border bg-card px-4 py-3.5 text-sm">
+          {confirmCopy(history.confirmAfter, now)}
+        </p>
       )}
 
       {hasRow && then && (

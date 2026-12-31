@@ -2,6 +2,22 @@ import { bySymptomPriority, symptomLabels, type HistoryEntry, type PlantHistoryR
 
 const DAY = 24 * 60 * 60 * 1000;
 
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const longDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** "Dec 9", or "Dec 9, 2025" for another year. Calendar dates only where docs/plan.md allows them. */
+export function calendarDate(iso: string, now: Date): string {
+  const date = new Date(iso);
+  return (date.getFullYear() === now.getFullYear() ? shortDate : longDate).format(date);
+}
+
+// The History card of a plant that is "looking better": what the next photo can settle, and from when.
+export function confirmCopy(confirmAfter: string, now: Date): string {
+  const when =
+    new Date(confirmAfter) > now ? `Another one after ${calendarDate(confirmAfter, now)}` : "It's been over a week. A new photo";
+  return `${when} will tell us if it's holding.`;
+}
+
 // "TODAY", "YESTERDAY", "5 DAYS AGO", "3 WEEKS AGO", "2 MONTHS AGO", "1 YEAR AGO": how long ago a photo
 // was taken, in whole elapsed days (no calendar maths, so the same moment reads the same everywhere).
 // A time in the future (a clock that is a little off) reads as today.
@@ -42,7 +58,7 @@ export function entryCopy(scan: HistoryEntry['scan']): { title: string; detail: 
   };
 }
 
-// A length of time in words, for "Recovered in 3 weeks" and "3 photos over 3 weeks": whole days up to two
+// A length of time in words, for "Recovered within 3 weeks" and "3 photos over 3 weeks": whole days up to two
 // weeks, whole weeks up to eight, then months (the same steps as whenLabel).
 export function durationLabel(days: number): string {
   if (days < 1) return 'less than a day';
@@ -55,13 +71,20 @@ export function durationLabel(days: number): string {
 type HistoryView = Pick<PlantHistoryResponse, 'items' | 'status' | 'recovery'>;
 
 // The card under the photo on the plant page. Nothing for a first photo: there is nothing to say yet.
-//  - recovered: how long it took, and that the plant looks healthy again (ok)
+//  - recovered: within how long it happened, and that the plant looks healthy again (ok)
+//  - looking better: healthy again, too soon to be sure (ok, but watched: nothing to celebrate yet)
 //  - steady: no problem lately (ok)
 //  - needs a look: what the newest photo with a problem showed (warn)
-export function statusCopy(history: HistoryView, name: string): { title: string; detail: string; tone: 'ok' | 'warn' } | null {
+export function statusCopy(
+  history: HistoryView,
+  name: string,
+): { title: string; detail: string; tone: 'ok' | 'warn'; watching?: true } | null {
   if (history.status === 'recovered' && history.recovery) {
     // About the plant, not the leaves: yellow leaves do not turn green again, the plant is just doing well.
-    return { title: `Recovered in ${durationLabel(history.recovery.days)}`, detail: `${name}'s looking healthy again.`, tone: 'ok' };
+    return { title: `Recovered within ${durationLabel(history.recovery.days)}`, detail: `${name}'s looking healthy again.`, tone: 'ok' };
+  }
+  if (history.status === 'looking_better') {
+    return { title: 'Looking better', detail: 'Take another photo in a few days to be sure.', tone: 'ok', watching: true };
   }
   if (history.status === 'steady') return { title: 'Steady', detail: 'No problems spotted lately.', tone: 'ok' };
   if (history.status === 'needs_a_look') {

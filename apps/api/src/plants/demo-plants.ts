@@ -7,7 +7,7 @@ const DEMO_ROOMS = ['Living room', 'Bedroom', 'Kitchen'] as const;
 // app, so photoUrl is just a path. Clients still cannot set photoUrl through the API.
 const HOUR = 60 * 60 * 1000;
 
-// Demo stories, so History has something to show: Monty "Recovered in 3 weeks", Goldie "Recovered in 6 weeks".
+// Demo stories, so History has something to show: Monty "Recovered within 3 weeks", Goldie "Recovered within 6 weeks".
 // The photos are static files in apps/web/public/demo (see CREDITS.md); the rows point at them with a
 // demo-seed/ key, which has no file in photo storage. Ages are from the moment of seeding, which is the nightly
 // reset, so a story always reads the same, and the healthy photo is always inside the 30 days that "Recovered"

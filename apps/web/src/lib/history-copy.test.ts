@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel, entryCopy, statusCopy, whenLabel } from './history-copy';
+import { confirmCopy, durationLabel, entryCopy, statusCopy, whenLabel } from './history-copy';
 
 const NOW = new Date('2026-12-30T12:00:00.000Z');
 const ago = (days: number, extraHours = 0) => new Date(NOW.getTime() - (days * 24 + extraHours) * 3600_000).toISOString();
@@ -105,7 +105,7 @@ describe('statusCopy', () => {
     const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: ['brown_tips', 'drooping'] as ('brown_tips' | 'drooping')[], days: 21 };
 
     expect(statusCopy({ items: [], status: 'recovered', recovery }, 'Monty')).toEqual({
-      title: 'Recovered in 3 weeks',
+      title: 'Recovered within 3 weeks',
       detail: "Monty's looking healthy again.",
       tone: 'ok',
     });
@@ -127,5 +127,34 @@ describe('statusCopy', () => {
       detail: 'Drooping leaves spotted',
       tone: 'warn',
     });
+  });
+});
+
+describe('looking better', () => {
+  const now = new Date('2026-12-10T12:00:00.000Z');
+
+  it('says so without claiming a recovery', () => {
+    expect(statusCopy({ items: [], status: 'looking_better', recovery: null }, 'Monty')).toEqual({
+      title: 'Looking better',
+      detail: 'Take another photo in a few days to be sure.',
+      tone: 'ok',
+      watching: true,
+    });
+  });
+
+  it('counts the days too "within"', () => {
+    const recovery = { fromPhotoId: 'a', toPhotoId: 'b', resolvedSymptoms: [], days: 9 };
+    expect(statusCopy({ items: [], status: 'recovered', recovery }, 'Monty')?.title).toBe('Recovered within 9 days');
+  });
+
+  it('names the date from which a photo can confirm it, with the year only if it differs', () => {
+    expect(confirmCopy('2026-12-14T12:00:00.000Z', now)).toBe("Another one after Dec 14 will tell us if it's holding.");
+    expect(confirmCopy('2027-01-03T12:00:00.000Z', now)).toBe("Another one after Jan 3, 2027 will tell us if it's holding.");
+  });
+
+  it('does not name a date that has passed', () => {
+    expect(confirmCopy('2026-12-09T12:00:00.000Z', now)).toBe(
+      "It's been over a week. A new photo will tell us if it's holding.",
+    );
   });
 });

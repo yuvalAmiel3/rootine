@@ -97,7 +97,7 @@ describe('Nightly demo reset (e2e)', () => {
       return { monty, ...(await testApp.app.get(PlantHistoryService).get(demoId, monty.id)) };
     };
 
-    it('is seeded again by every reset, relative to the time of the reset, and tells "Recovered in 3 weeks"', async () => {
+    it('is seeded again by every reset, relative to the time of the reset, and tells "Recovered within 3 weeks"', async () => {
       const demo = await upsertDemoUser(testApp.prisma);
       await upsertDemoPlants(testApp.prisma, demo.id);
       await testApp.prisma.plantPhoto.updateMany({ where: { userId: demo.id }, data: { takenAt: new Date('2020-01-01') } }); // stale dates
@@ -117,7 +117,7 @@ describe('Nightly demo reset (e2e)', () => {
       expect(ageDays(items[0]!.photo.takenAt)).toBeLessThan(0.1);
     });
 
-    it('seeds Goldie again too, and tells "Recovered" after 42 days, which reads as 6 weeks', async () => {
+    it('seeds Goldie again too, and tells "Recovered" after 42 days, which reads as "within 6 weeks"', async () => {
       const demo = await upsertDemoUser(testApp.prisma);
       await upsertDemoPlants(testApp.prisma, demo.id);
 

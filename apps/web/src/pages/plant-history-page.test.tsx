@@ -45,7 +45,7 @@ describe('PlantHistoryPage', () => {
     serve(recovered);
     renderHistory();
 
-    expect(await heading('Recovered in 2 weeks')).toBeVisible();
+    expect(await heading('Recovered within 2 weeks')).toBeVisible();
     expect(await screen.findByText("Monty's looking healthy again.")).toBeVisible();
     expect(screen.getByText('Monstera · 4 photos')).toBeVisible();
     expect(screen.getByText(/^THEN · /)).toBeVisible();
@@ -63,6 +63,24 @@ describe('PlantHistoryPage', () => {
     for (const ring of screen.getAllByTestId('ring')) expect(ring).toHaveClass('border-ok');
     expect(screen.queryByRole('list', { name: 'All photos' })).not.toBeInTheDocument();
     expect(screen.getByText("Hold today's photo to see before.")).toBeVisible();
+  });
+
+  it.each([
+    ['a date still ahead', 5, /^Another one after [A-Z][a-z]{2} \d{1,2}(, \d{4})? will tell us if it's holding\.$/],
+    ['a date that has passed', -1, /^It's been over a week\. A new photo will tell us if it's holding\.$/],
+  ])('looking better, with %s', async (_, daysAhead, card) => {
+    serve({
+      items: [entry('d', 0, healthy), entry('a', 2, yellow)],
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: daysAgo(-daysAhead),
+      compare: null,
+    });
+    renderHistory();
+
+    expect(await heading('Looking better')).toBeVisible();
+    expect(screen.getByText('Take another photo in a few days to be sure.')).toBeVisible();
+    expect(screen.getByText(card)).toBeVisible();
   });
 
   it('needs a look: the newest photo has an orange frame', async () => {
@@ -134,7 +152,7 @@ describe('PlantHistoryPage', () => {
     reducedMotion();
     serve(recovered);
     renderHistory();
-    await heading('Recovered in 2 weeks');
+    await heading('Recovered within 2 weeks');
 
     expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument();
   });
