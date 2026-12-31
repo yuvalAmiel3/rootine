@@ -1,5 +1,5 @@
 import { bySymptomPriority, type HealthStatus, type HistoryEntry, type PlantHistoryResponse, type PlantSymptom } from '@rootine/shared';
-import { entryCopy, type EntryTone } from './history-copy';
+import { calendarDate, entryCopy, type EntryTone } from './history-copy';
 
 // What the History screen shows of each photo, worked out from the history answer.
 
@@ -54,11 +54,7 @@ export function defaultThenId(photos: readonly HistoryPhoto[], compare: PlantHis
   return (suggested ?? older[0])?.id ?? null;
 }
 
-const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-const longDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-
 /** "DEC 9", or "DEC 9, 2025" for another year. Only for photo chips and the row (docs/plan.md). */
 export function dateLabel(takenAt: string, now: Date): string {
-  const date = new Date(takenAt);
-  return (date.getFullYear() === now.getFullYear() ? shortDate : longDate).format(date).toUpperCase();
+  return calendarDate(takenAt, now).toUpperCase();
 }

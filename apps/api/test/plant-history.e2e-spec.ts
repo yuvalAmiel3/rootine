@@ -136,6 +136,22 @@ describe("A plant's history: GET /api/plants/:id/history (e2e)", () => {
     });
   });
 
+  it('"looking_better" for a healthy photo less than 7 days after the problem, with when to confirm', async () => {
+    const p = await plantOf(ann);
+    const sick = await photo(p.id, ann.id, ago(3), 'sick');
+    const well = await photo(p.id, ann.id, ago(1), 'well');
+    await scan(ann.id, sick.id, 'symptom', ['drooping']);
+    await scan(ann.id, well.id, 'healthy');
+
+    const { body } = await history(ann, p.id).expect(200);
+
+    expect(body).toMatchObject({
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: new Date(sick.takenAt.getTime() + 7 * DAY_MS).toISOString(),
+    });
+  });
+
   it('"steady" once the 30 days of "recovered" are over, with the recovery still told', async () => {
     const p = await plantOf(ann);
     const sick = await photo(p.id, ann.id, ago(60), 'sick');

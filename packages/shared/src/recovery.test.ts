@@ -77,10 +77,9 @@ describe('evaluateRecovery: recovered', () => {
     });
   });
 
-  it('counts whole days and rounds down: 20 days and 23 hours is 20 days; the same day is 0', () => {
+  it('counts whole days and rounds down: 20 days and 23 hours is 20 days', () => {
     const almost = evaluateRecovery([sick('a', 25), { ...healthy('b', 4), takenAt: ago(4.04) }], NOW);
     expect(almost.recovery?.days).toBe(20);
-    expect(evaluateRecovery([sick('a', 3), { ...healthy('b', 3), takenAt: ago(2.9) }], NOW).recovery?.days).toBe(0);
   });
 
   it('is measured to the FIRST healthy photo, not the newest, and later healthy photos change nothing', () => {
@@ -115,7 +114,7 @@ describe('evaluateRecovery: recovered', () => {
 
   it('readings taken at the same moment keep the order they were given in', () => {
     const at = ago(5);
-    const readings: Reading[] = [sick('a', 9), { photoId: 'b', takenAt: at, status: 'symptom', symptoms: ['drooping'] }, { photoId: 'c', takenAt: at, status: 'healthy', symptoms: [] }];
+    const readings: Reading[] = [sick('a', 12), { photoId: 'b', takenAt: at, status: 'symptom', symptoms: ['drooping'] }, { photoId: 'c', takenAt: at, status: 'healthy', symptoms: [] }];
 
     expect(evaluateRecovery(readings, NOW).status).toBe('recovered'); // healthy is last, so it is the newest
     const flipped = [readings[0]!, readings[2]!, readings[1]!];
@@ -157,5 +156,55 @@ describe('evaluateRecovery: relapse and a second recovery', () => {
       status: 'recovered',
       recovery: { fromPhotoId: 'c', toPhotoId: 'd', resolvedSymptoms: ['pests_visible'], days: 15 },
     });
+  });
+});
+
+describe('evaluateRecovery: 7 days before "recovered"', () => {
+  it('a healthy photo 2 days after the problem started is only "looking better", with the date it can be confirmed', () => {
+    expect(evaluateRecovery([sick('a', 5), healthy('b', 3)], NOW)).toEqual({
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: ago(-2), // the problem started 5 days ago, so in 2 days
+    });
+  });
+
+  it('counts the 7 days from the start of the problem, not from its last photo', () => {
+    const readings = [sick('a', 8), sick('b', 2), healthy('c', 1)];
+
+    expect(evaluateRecovery(readings, NOW)).toMatchObject({ status: 'recovered', recovery: { toPhotoId: 'c', days: 7 } });
+  });
+
+  it('uses the first healthy photo at least 7 days after: healthy at day 2 and at day 9 is day 9', () => {
+    const readings = [sick('a', 12), healthy('b', 10), healthy('c', 3), healthy('d', 1)];
+
+    expect(evaluateRecovery(readings, NOW)).toEqual({
+      status: 'recovered',
+      recovery: { fromPhotoId: 'a', toPhotoId: 'c', resolvedSymptoms: ['brown_tips'], days: 9 },
+    });
+  });
+
+  it('exactly 7 days counts, a little less does not', () => {
+    expect(evaluateRecovery([sick('a', 10), healthy('b', 3)], NOW)).toMatchObject({
+      status: 'recovered',
+      recovery: { toPhotoId: 'b', days: 7 },
+    });
+    expect(evaluateRecovery([sick('a', 10), healthy('b', 3.01)], NOW)).toEqual({
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: ago(3),
+    });
+  });
+
+  it('counts the 30 days from the qualifying photo, not from an earlier healthy one', () => {
+    // The day-2 photo is 58 days old; the one that qualifies is 20 days old.
+    const result = evaluateRecovery([sick('a', 60), healthy('b', 58), healthy('c', 20)], NOW);
+
+    expect(result).toMatchObject({ status: 'recovered', recovery: { toPhotoId: 'c', days: 40 } });
+  });
+
+  it('turns "steady" 30 days after the qualifying photo, keeping that photo in the recovery', () => {
+    const result = evaluateRecovery([sick('a', 60), healthy('b', 58), healthy('c', 31), healthy('d', 1)], NOW);
+
+    expect(result).toMatchObject({ status: 'steady', recovery: { toPhotoId: 'c', days: 29 } });
   });
 });

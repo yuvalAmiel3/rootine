@@ -3,12 +3,13 @@ import { Link } from 'react-router';
 import { statusCopy } from '@/lib/history-copy';
 import { cn } from '@/lib/utils';
 
-// The card under the plant's photo: "Recovered in 3 weeks", "Steady" or "Needs a look". The text and
+// The card under the plant's photo: "Recovered within 3 weeks", "Looking better", "Steady" or "Needs a look". The text and
 // the choice come from the shared rules and lib/history-copy; nothing here comes from the model.
 // The whole card is a link to the History page.
 export function PlantStatusCard({ copy, to }: { copy: NonNullable<ReturnType<typeof statusCopy>>; to: string }) {
   const ok = copy.tone === 'ok';
-  const Icon = ok ? Check : Eye;
+  // A check mark would say it is over; while we are still watching, an eye.
+  const Icon = ok && !copy.watching ? Check : Eye;
   const body = (
     <>
       <span

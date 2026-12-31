@@ -326,7 +326,7 @@ const serveHistory = (body: object) => server.use(http.get('/api/plants/:id/hist
 const noCompare = { compare: null };
 
 describe('PlantDetailPage condition', () => {
-  it('says "Recovered in 3 weeks" and "Looking healthy again.", and links to the full history', async () => {
+  it('says "Recovered within 3 weeks" and "Looking healthy again.", and links to the full history', async () => {
     serveHistory({
       items: [
         { photo: { id: 'b', url: '/b.jpg', takenAt: takenNow }, scan: scan('healthy') },
@@ -339,10 +339,30 @@ describe('PlantDetailPage condition', () => {
     renderDetail('/plants/p-monty');
 
     const card = await screen.findByRole('region', { name: 'Condition' });
-    expect(within(card).getByText('Recovered in 3 weeks')).toBeVisible();
+    expect(within(card).getByText('Recovered within 3 weeks')).toBeVisible();
     expect(within(card).getByText("Monty's looking healthy again.")).toBeVisible();
     expect(card).not.toHaveTextContent(/gone|yellow/i); // about the plant, not the leaves
     expect(screen.getByRole('link', { name: 'Full history' })).toHaveAttribute('href', '/plants/p-monty/history');
+  });
+
+  it('says "Looking better", with no claim of a recovery', async () => {
+    serveHistory({
+      items: [
+        { photo: { id: 'b', url: '/b.jpg', takenAt: takenNow }, scan: scan('healthy') },
+        { photo: { id: 'a', url: '/a.jpg', takenAt: daysAgo(2) }, scan: scan('symptom', ['drooping']) },
+      ],
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: daysAgo(-5),
+      ...noCompare,
+    });
+    renderDetail('/plants/p-monty');
+
+    const card = await screen.findByRole('region', { name: 'Condition' });
+    expect(within(card).getByText('Looking better')).toBeVisible();
+    expect(within(card).getByText('Take another photo in a few days to be sure.')).toBeVisible();
+    expect(card).not.toHaveTextContent(/recovered/i);
+    expect(card.querySelector('.lucide-eye')).toBeInTheDocument();
   });
 
   it('says "Needs a look" with what was spotted', async () => {

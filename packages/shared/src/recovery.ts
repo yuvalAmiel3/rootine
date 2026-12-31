@@ -1,7 +1,10 @@
 import type { HealthStatus, PlantSymptom } from './identify.js';
 
-/** How long "Recovered" shows after the first healthy photo; after that the plant is "Steady". */
+/** How long "Recovered" shows after the qualifying healthy photo; after that the plant is "Steady". */
 export const RECOVERED_WINDOW_DAYS = 30;
+
+/** A healthy photo counts as a recovery only this many days after the problem started. */
+export const MIN_RECOVERY_DAYS = 7;
 
 /**
  * What one analysed photo of a plant said: when it was taken and the condition the model read from
@@ -16,15 +19,18 @@ export interface Reading {
 }
 
 /** The plant's status word on its card and page (computed, never stored). */
-export type PlantStatus = 'first_photo' | 'steady' | 'needs_a_look' | 'recovered';
+export type PlantStatus = 'first_photo' | 'steady' | 'needs_a_look' | 'recovered' | 'looking_better';
 
-/** A problem that is over: it first showed on `fromPhotoId` and the first healthy photo is `toPhotoId`. */
+/**
+ * A problem that is over: it first showed on `fromPhotoId`, and `toPhotoId` is the first healthy photo
+ * taken at least MIN_RECOVERY_DAYS after it.
+ */
 export interface Recovery {
   fromPhotoId: string;
   toPhotoId: string;
   /** Every symptom seen during the problem, once each, in the order they first appeared. */
   resolvedSymptoms: PlantSymptom[];
-  /** Whole days from the first problem photo to the first healthy one (0 on the same day). */
+  /** Whole days from the first problem photo to the qualifying healthy one (at least 7). */
   days: number;
 }
 
@@ -32,6 +38,8 @@ export interface RecoveryEvaluation {
   status: PlantStatus;
   /** The latest problem that ended, also after the "Recovered" window has passed. Null otherwise. */
   recovery: Recovery | null;
+  /** Only for `looking_better`: from this moment a healthy photo counts as recovered (ISO date-time). */
+  confirmAfter?: string;
 }
 
 /**
@@ -45,11 +53,15 @@ export interface RecoveryEvaluation {
  *  - It is healthy and no decided reading before it had symptoms: `first_photo` if it is the only decided
  *    reading, else `steady`. No recovery.
  *  - It is healthy and an earlier reading had symptoms: the problem is the latest unbroken run of
- *    symptom readings before the newest run of healthy readings. `recovery.fromPhotoId` is the first
- *    photo of that run, `toPhotoId` the first healthy photo after it, `resolvedSymptoms` the symptoms of
- *    the whole run and `days` the whole days between those two photos. The status is `recovered` while
- *    `now` is at most RECOVERED_WINDOW_DAYS (30) days after that first healthy photo, else `steady`
- *    (the `recovery` is still returned).
+ *    symptom readings before the newest run of healthy readings, and it starts at that run's first photo.
+ *    - The qualifying photo is the first healthy photo of the newest run taken at least
+ *      MIN_RECOVERY_DAYS (7) days after the problem started. Exactly 7 days counts.
+ *    - None qualifies yet: `looking_better`, no recovery, and `confirmAfter` is the problem's start
+ *      plus 7 days.
+ *    - One qualifies: `recovery.fromPhotoId` is the problem's first photo, `toPhotoId` the qualifying
+ *      photo, `resolvedSymptoms` the symptoms of the whole problem run and `days` the whole days between
+ *      those two photos. The status is `recovered` while `now` is at most RECOVERED_WINDOW_DAYS (30) days
+ *      after the qualifying photo, else `steady` (the `recovery` is still returned).
  */
 export function evaluateRecovery(readings: readonly Reading[], now: Date): RecoveryEvaluation {
   const decided = readings
@@ -83,13 +95,26 @@ export function evaluateRecovery(readings: readonly Reading[], now: Date): Recov
     j--;
   }
 
-  const firstHealthy = decided[i]!;
   const problemStart = decided[j]!;
 
   const DAY = 24 * 60 * 60 * 1000;
-  const days = Math.floor(
-    (Date.parse(firstHealthy.takenAt) - Date.parse(problemStart.takenAt)) / DAY,
-  );
+  const startMs = Date.parse(problemStart.takenAt);
+
+  // The first healthy photo of the latest run taken at least 7 days after the problem started.
+  const firstHealthy = decided
+    .slice(i)
+    .find((r) => Date.parse(r.takenAt) - startMs >= MIN_RECOVERY_DAYS * DAY);
+
+  // Healthy again, but too soon to call it recovered.
+  if (!firstHealthy) {
+    return {
+      status: 'looking_better',
+      recovery: null,
+      confirmAfter: new Date(startMs + MIN_RECOVERY_DAYS * DAY).toISOString(),
+    };
+  }
+
+  const days = Math.floor((Date.parse(firstHealthy.takenAt) - startMs) / DAY);
 
   const resolvedSymptoms: PlantSymptom[] = [];
   for (const reading of decided.slice(j, i)) {
